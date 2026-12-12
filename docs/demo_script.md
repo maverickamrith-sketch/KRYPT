@@ -46,3 +46,12 @@ Show precision, recall, NDCG, missing-field detection and report-consistency met
 - Do not claim the synthetic labels are official evaluation data.
 - Say that scanned PDFs require OCR before upload.
 - Emphasize that KRYPT supports human review and does not make hiring decisions.
+
+## Gemini integration (before the demo)
+
+- Create a key in Google AI Studio and place it in the local `.env` file as `GEMINI_API_KEY=...`.
+- Restart the Streamlit app and confirm the sidebar shows the Gemini model.
+- Explain that Researcher and Analyst use Gemini; Executor ranking and Validator checks remain deterministic.
+- Show the source-evidence audit. KRYPT accepts Gemini-extracted values and experience quotes only when supported by the original resume text.
+- If the API key is unavailable or rate-limited, the deterministic fallback keeps the demo functional. Do not describe fallback output as LLM-generated.
+- Use fictional sample resumes; disclose that enabled Gemini calls transmit resume text to Google's API.
