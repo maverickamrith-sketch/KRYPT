@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 
 from .models import ResumeProfile
-from .skills import extract_skills, skill_present
+from .skills import extract_skills, find_skill_evidence_lines
 
 EMAIL_RE = re.compile(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", re.I)
 PHONE_RE = re.compile(r"(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{2,5}\)?[\s.-]?)?\d{3,5}[\s.-]?\d{4,6}")
@@ -91,7 +91,7 @@ def extract_profile(text: str, filename: str = "resume.txt", candidate_id: str |
     skills = extract_skills(text)
     source_lines = [line for line in text.splitlines() if line.strip()]
     skill_evidence = {
-        skill: [line for line in source_lines if skill_present(line, skill)][:3]
+        skill: find_skill_evidence_lines(text, skill)
         for skill in skills
     }
 
