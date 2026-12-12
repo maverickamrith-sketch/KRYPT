@@ -41,7 +41,10 @@ class ValidatorAgent:
                 checks["skill_mentions_supported"] += 1
 
             invalid_skill_evidence = []
-            for skill, snippets in profile.skill_evidence.items():
+            for skill in profile.skills:
+                snippets = profile.skill_evidence.get(skill, [])
+                if not snippets:
+                    invalid_skill_evidence.append(skill)
                 for snippet in snippets:
                     if snippet not in raw or not skill_present(snippet, skill):
                         invalid_skill_evidence.append(skill)
@@ -128,11 +131,19 @@ class ValidatorAgent:
                 for entry in report.get("extracted_skill_evidence", [])
                 for quote in entry.get("evidence", [])
             ]
-            if any(quote not in raw for quote in passport_quotes):
+            passport_invalid = any(quote not in raw for quote in passport_quotes)
+            for entry in report.get("evidence_passport", []):
+                if entry.get("verified") and (
+                    not entry.get("evidence")
+                    or entry.get("status") != "Verified match"
+                    or any(not skill_present(quote, entry.get("skill", "")) for quote in entry.get("evidence", []))
+                ):
+                    passport_invalid = True
+            if passport_invalid:
                 issues.append({
                     "candidate_id": cid,
                     "agent": self.name,
-                    "issue": "Evidence Passport contains a quote not present in the original resume",
+                    "issue": "Evidence Passport contains unsupported quotes or an invalid verified status",
                     "type": "evidence_passport",
                 })
 
