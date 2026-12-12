@@ -93,3 +93,20 @@ def canonicalize_skills(skills: list[str]) -> list[str]:
             result.append(canonical)
             seen.add(canonical.casefold())
     return result
+
+
+def skill_evidence_supported(text: str, skill: str) -> bool:
+    """Return true when the skill or one of its known aliases occurs in source text."""
+    canonical = canonicalize_skills([skill])[0]
+    aliases = SKILL_ALIASES.get(canonical, [skill])
+    return any(skill_present(text or "", alias) for alias in aliases)
+
+
+def find_skill_evidence_lines(text: str, skill: str, limit: int = 3) -> list[str]:
+    """Return original, unmodified source lines that contain a skill or known alias."""
+    canonical = canonicalize_skills([skill])[0]
+    aliases = SKILL_ALIASES.get(canonical, [skill])
+    return [
+        line for line in (text or "").splitlines()
+        if line.strip() and any(skill_present(line, alias) for alias in aliases)
+    ][:limit]
