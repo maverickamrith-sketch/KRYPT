@@ -118,8 +118,9 @@ m2.metric("Top candidate fit", f"{top['score']:.1f}/100")
 m3.metric("Average required-skill recall", f"{mean_recall * 100:.1f}%")
 m4.metric("Final pipeline status", "Verified" if run_info.get("status") == "verified" else "Review flagged")
 
-ranking_tab, reports_tab, evaluation_tab, architecture_tab = st.tabs([
-    "🏆 Candidate ranking", "📄 Candidate reports", "🧪 Evaluation & audit", "🏗️ Agent architecture"
+ranking_tab, reports_tab, what_if_tab, evaluation_tab, architecture_tab = st.tabs([
+    "🏆 Candidate ranking", "📄 Candidate reports", "🔬 What-If Simulator",
+    "🧪 Evaluation & audit", "🏗️ Agent architecture"
 ])
 
 with ranking_tab:
@@ -195,6 +196,41 @@ with reports_tab:
         st.markdown("Potentially unrelated experience — human review")
         for snippet in exp_analysis["potentially_unrelated_experience"]:
             st.write(f"• {snippet}")
+    st.markdown("### 🪪 Evidence Passport")
+    st.caption("Every verified skill is linked to an exact quote from the candidate's resume. 'Not evidenced' means the submitted resume did not prove it; it does not prove the candidate lacks the skill.")
+    passport_rows = [
+        {
+            "Requirement": entry["skill"],
+            "Type": entry["category"],
+            "Status": entry["status"],
+            "Source evidence": " | ".join(entry["evidence"]) or "No supporting quote found",
+        }
+        for entry in report.get("evidence_passport", [])
+    ]
+    if passport_rows:
+        st.dataframe(pd.DataFrame(passport_rows), use_container_width=True, hide_index=True)
+    else:
+        st.info("No skill requirements were supplied for this role.")
+    with st.expander("Evidence for every extracted skill"):
+        extracted_rows = [
+            {"Skill": entry["skill"], "Status": entry["status"], "Exact resume evidence": " | ".join(entry["evidence"]) or "No direct quote found"}
+            for entry in report.get("extracted_skill_evidence", [])
+        ]
+        st.dataframe(pd.DataFrame(extracted_rows), use_container_width=True, hide_index=True)
+
+    transferable = report.get("transferable_skill_insights", [])
+    st.markdown("### 🔗 Transferable Skill Intelligence")
+    st.caption("Gemini may identify adjacent experience that could transfer to a missing job skill. These are hypotheses for human review, not verified skills, and they never increase the candidate's score.")
+    if transferable:
+        for suggestion in transferable:
+            with st.container(border=True):
+                st.markdown(f"**{suggestion['target_skill']}** ← potentially related to **{suggestion['related_skill']}**")
+                st.write(suggestion["explanation"])
+                st.caption("Source evidence: " + suggestion["evidence"])
+                st.caption("Potential transfer only · Not counted as a match · No ranking impact")
+    else:
+        st.info("No source-supported transferable-skill suggestions were returned for this candidate. Gemini must be configured for contextual suggestions.")
+
     st.markdown("**Score breakdown**")
     st.json(report["score_breakdown"])
     st.markdown("**Source evidence collected by Researcher Agent**")
@@ -206,6 +242,90 @@ with reports_tab:
         st.caption("No direct text evidence was captured for this profile.")
     st.download_button("Download candidate report (JSON)", data=json.dumps(report, indent=2, ensure_ascii=False),
         file_name=f"{selected_id.lower()}_evaluation.json", mime="application/json")
+
+with what_if_tab:
+    st.subheader("What-If Recruitment Simulator")
+    st.write("Change the job requirements and see how the same 15 resumes move in the shortlist. The simulator runs the same orchestrated workflow again and compares candidate ranks and scores.")
+    baseline_signature = json.dumps({
+        "title": job.title,
+        "required": job.required_skills,
+        "preferred": job.preferred_skills,
+        "experience": job.min_experience,
+        "education": job.education_keywords,
+    }, sort_keys=True)
+    with st.form("krypt_what_if_form"):
+        scenario_title = st.text_input("Scenario job title", value="Java Systems Engineer")
+        scenario_required = st.text_input("Scenario required skills", value="Java, C++")
+        scenario_preferred = st.text_input("Scenario preferred skills", value="Git")
+        scenario_experience = st.number_input("Scenario minimum experience (years)", min_value=0.0, max_value=50.0, value=1.0, step=0.5)
+        scenario_education = st.text_input("Scenario accepted education keywords", value="computer science, information technology, engineering")
+        simulate = st.form_submit_button("Run What-If Simulation", type="primary", use_container_width=True)
+
+    if simulate:
+        simulated_job = JobDescription(
+            title=scenario_title.strip() or "Alternative role",
+            required_skills=split_csv(scenario_required),
+            preferred_skills=split_csv(scenario_preferred),
+            min_experience=float(scenario_experience),
+            education_keywords=split_csv(scenario_education),
+            responsibilities=sample_job.get("responsibilities", []),
+        )
+        with st.spinner("Re-running all four agents on the same resume batch…"):
+            simulated_orchestrator = ResumeScreeningOrchestrator(gemini_service=GeminiService())
+            simulated_results = simulated_orchestrator.run(resume_docs, simulated_job)
+        from src.what_if import compare_rankings
+        st.session_state["krypt_what_if_result"] = {
+            "baseline_signature": baseline_signature,
+            "scenario": {
+                "title": simulated_job.title,
+                "required_skills": simulated_job.required_skills,
+                "preferred_skills": simulated_job.preferred_skills,
+                "min_experience": simulated_job.min_experience,
+                "education_keywords": simulated_job.education_keywords,
+            },
+            "comparison": compare_rankings(results, simulated_results),
+            "gemini_status": simulated_orchestrator.last_run.get("llm", {}),
+        }
+
+    saved_scenario = st.session_state.get("krypt_what_if_result")
+    if saved_scenario and saved_scenario.get("baseline_signature") == baseline_signature:
+        scenario = saved_scenario["scenario"]
+        st.success(f"Scenario completed: {scenario['title']}")
+        st.caption(
+            "Changed requirements: "
+            + ", ".join(scenario["required_skills"])
+            + (" · Preferred: " + ", ".join(scenario["preferred_skills"]) if scenario["preferred_skills"] else "")
+        )
+        comparison = saved_scenario["comparison"]
+        moved_up = sum(1 for row in comparison if row["rank_movement"] is not None and row["rank_movement"] > 0)
+        moved_down = sum(1 for row in comparison if row["rank_movement"] is not None and row["rank_movement"] < 0)
+        stayed = sum(1 for row in comparison if row["rank_movement"] == 0)
+        a, b, d = st.columns(3)
+        a.metric("Candidates moved up", moved_up)
+        b.metric("Candidates moved down", moved_down)
+        d.metric("No rank change", stayed)
+        names = {item["candidate_id"]: item["profile"].name or item["candidate_id"] for item in results}
+        table_rows = [{
+            "Candidate": names.get(row["candidate_id"], row["candidate_id"]),
+            "Candidate ID": row["candidate_id"],
+            "Previous rank": row["current_rank"],
+            "New rank": row["scenario_rank"],
+            "Rank movement": row["movement_label"],
+            "Previous score": row["current_score"],
+            "New score": row["scenario_score"],
+            "Score change": row["score_delta"],
+        } for row in comparison]
+        st.dataframe(pd.DataFrame(table_rows), use_container_width=True, hide_index=True)
+        before_top = next((names.get(row["candidate_id"], row["candidate_id"]) for row in comparison if row["current_rank"] == 1), "N/A")
+        after_top = next((names.get(row["candidate_id"], row["candidate_id"]) for row in comparison if row["scenario_rank"] == 1), "N/A")
+        st.info(f"Top candidate changed from **{before_top}** to **{after_top}** under the new requirements.")
+        st.caption("The score delta reflects only the configured deterministic rubric. Transferable-skill suggestions are not included in scores.")
+        if saved_scenario.get("gemini_status", {}).get("requests_succeeded", 0):
+            st.caption("Gemini also re-analysed the scenario. LLM calls: " + str(saved_scenario["gemini_status"]["requests_succeeded"]))
+    elif saved_scenario:
+        st.warning("The original job requirements changed after this simulation. Run the scenario again to compare against the current baseline.")
+    else:
+        st.info("No scenario run yet. Submit the form above to compare a new role against the current shortlist.")
 
 with evaluation_tab:
     st.subheader("Validator results and benchmark metrics")
