@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import json
-from statistics import mean
 from pathlib import Path
+from statistics import mean
 
 import pandas as pd
 import streamlit as st
@@ -10,18 +10,19 @@ import streamlit as st
 from src.evaluation import evaluate_results
 from src.extraction_agent import extract_text_from_bytes
 from src.models import JobDescription
-from src.orchestrator import run_pipeline
+from src.orchestrator import ResumeScreeningOrchestrator
 
 ROOT = Path(__file__).parent
 DATA = ROOT / "data"
 
-st.set_page_config(page_title="KRYPT | Resume Intelligence", page_icon="🧭", layout="wide")
-st.markdown(
-    "<style>.block-container{padding-top:2rem;padding-bottom:2rem;}"
-    "div[data-testid='stMetric']{background:rgba(120,120,120,.08);padding:14px;border-radius:12px;}"
-    "</style>",
-    unsafe_allow_html=True,
-)
+st.set_page_config(page_title="KRYPT | Multi-Agent Resume Intelligence", page_icon="🧭", layout="wide")
+st.markdown("""
+<style>
+.block-container {padding-top: 1.5rem; padding-bottom: 2rem;}
+div[data-testid="stMetric"] {background: rgba(120,120,120,.08); padding: 14px; border-radius: 12px;}
+.flow-arrow {text-align:center; font-size:1.6rem; color:#9299a5; margin:.1rem 0;}
+</style>
+""", unsafe_allow_html=True)
 
 with (DATA / "sample_job_description.json").open(encoding="utf-8") as handle:
     sample_job = json.load(handle)
@@ -29,35 +30,27 @@ with (DATA / "sample_resumes.json").open(encoding="utf-8") as handle:
     sample_resumes = json.load(handle)
 
 st.title("🧭 KRYPT")
-st.caption("Multi-agent resume intelligence · Extract → Match → Rank → Explain")
-st.write("Screen a batch of resumes against a role, inspect why each candidate ranked where they did, and re-rank instantly when requirements change.")
+st.caption("Multi-Agent AI Resume Screening · Orchestrate → Research → Analyse → Execute → Validate")
+st.write("One job description. A batch of resumes. Four specialist agents coordinated by an Orchestrator, sharing evidence and checking one another before producing the final verified shortlist.")
 
 with st.sidebar:
-    st.header("Screening setup")
-    use_samples = st.toggle("Use sample dataset", value=True, help="Loads 15 fictional resumes for a repeatable demo.")
+    st.header("Screening input")
+    use_samples = st.toggle("Use 15 sample resumes", value=True, help="Loads the 15 fictional resumes included for the event demo.")
     uploaded_files = []
     if not use_samples:
-        uploaded_files = st.file_uploader(
-            "Upload resumes",
-            type=["pdf", "docx", "txt"],
-            accept_multiple_files=True,
-            help="Text-based PDFs, DOCX and TXT are supported. Scanned PDFs need OCR first.",
-        ) or []
+        uploaded_files = st.file_uploader("Upload resumes", type=["pdf", "docx", "txt"], accept_multiple_files=True,
+            help="Text-based PDFs, DOCX and TXT are supported. Scanned PDFs need OCR first.") or []
     st.divider()
     title = st.text_input("Job title", value=sample_job["title"])
     required_text = st.text_area("Required skills (comma-separated)", value=", ".join(sample_job["required_skills"]), height=90)
     preferred_text = st.text_area("Preferred skills (comma-separated)", value=", ".join(sample_job["preferred_skills"]), height=90)
-    min_experience = st.number_input(
-        "Minimum experience (years)", min_value=0.0, max_value=50.0,
-        value=float(sample_job["min_experience"]), step=0.5,
-    )
+    min_experience = st.number_input("Minimum experience (years)", min_value=0.0, max_value=50.0,
+        value=float(sample_job["min_experience"]), step=0.5)
     education_text = st.text_input("Accepted education keywords", value=", ".join(sample_job["education_keywords"]))
-    st.caption("Change any requirement to trigger a fresh screening and ranking.")
-
+    st.caption("Changing job requirements triggers a fresh analysis and ranking of the same resume batch.")
 
 def split_csv(value: str) -> list[str]:
     return [part.strip() for part in value.split(",") if part.strip()]
-
 
 job = JobDescription(
     title=title.strip() or "Untitled role",
@@ -76,45 +69,44 @@ else:
     for index, uploaded in enumerate(uploaded_files, start=1):
         try:
             raw_text = extract_text_from_bytes(uploaded.getvalue(), uploaded.name)
-            resume_docs.append({
-                "candidate_id": f"UPLOAD-{index:03d}",
-                "filename": uploaded.name,
-                "raw_text": raw_text,
-            })
+            resume_docs.append({"candidate_id": f"UPLOAD-{index:03d}", "filename": uploaded.name, "raw_text": raw_text})
         except Exception as exc:
             input_errors.append(f"{uploaded.name}: {exc}")
 
 for error in input_errors:
     st.error(error)
-
 if not resume_docs:
-    st.info("Choose the sample dataset or upload at least one PDF, DOCX or TXT resume to begin.")
+    st.info("Choose the 15 sample resumes or upload at least one PDF, DOCX or TXT resume to begin.")
     st.stop()
 if not job.required_skills:
-    st.warning("Add at least one required skill for meaningful skill-recall scoring.")
+    st.warning("Add at least one required skill for meaningful required-skill recall scoring.")
 
-with st.spinner(f"Running the four agents on {len(resume_docs)} resume(s)…"):
-    results = run_pipeline(resume_docs, job)
-
-mean_score = sum(item["score"] for item in results) / len(results)
-mean_recall = sum(item["match"]["recall"] for item in results) / len(results)
+orchestrator = ResumeScreeningOrchestrator()
+with st.spinner(f"Orchestrator coordinating four agents across {len(resume_docs)} resume(s)…"):
+    results = orchestrator.run(resume_docs, job)
+run_info = orchestrator.last_run
+board = run_info.get("task_board", {})
+validation = run_info.get("validation", {})
+mean_score = mean(item["score"] for item in results)
+mean_recall = mean(item["match"]["recall"] for item in results)
 top = results[0]
 
 m1, m2, m3, m4 = st.columns(4)
 m1.metric("Candidates screened", len(results))
 m2.metric("Top candidate fit", f"{top['score']:.1f}/100")
-m3.metric("Average skill recall", f"{mean_recall * 100:.1f}%")
-m4.metric("Average fit score", f"{mean_score:.1f}/100")
+m3.metric("Average required-skill recall", f"{mean_recall * 100:.1f}%")
+m4.metric("Final pipeline status", "Verified" if run_info.get("status") == "verified" else "Review flagged")
 
-ranking_tab, reports_tab, evaluation_tab, workflow_tab = st.tabs([
-    "🏆 Candidate ranking", "📄 Candidate reports", "🧪 Evaluation & audit", "⚙️ How it works"
+ranking_tab, reports_tab, evaluation_tab, architecture_tab = st.tabs([
+    "🏆 Candidate ranking", "📄 Candidate reports", "🧪 Evaluation & audit", "🏗️ Agent architecture"
 ])
 
 with ranking_tab:
-    st.subheader("Ranked shortlist")
+    st.subheader("Final candidate ranking")
     rows = []
     for rank, item in enumerate(results, start=1):
         profile, match = item["profile"], item["match"]
+        insights = item.get("experience_analysis", {})
         rows.append({
             "Rank": rank,
             "Candidate": profile.name or "Name not provided",
@@ -124,29 +116,30 @@ with ranking_tab:
             "Skill precision": f"{match['precision'] * 100:.0f}%",
             "Skill recall": f"{match['recall'] * 100:.0f}%",
             "Experience": f"{profile.years_experience:g} yrs" if profile.years_experience is not None else "Not stated",
+            "Experience relevance": insights.get("relevance_label", "Not assessed"),
             "Missing information": ", ".join(profile.missing_fields) or "None detected",
+            "Validation": item.get("final_status", "pending"),
         })
     st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
-    st.caption("Fit score is an explainable decision-support score using the weights in the README. It is not a hiring decision.")
+    st.caption("Fit score is a transparent decision-support score, not a hiring decision. Potentially unrelated experience is surfaced for human review and is not used as a protected-trait proxy.")
     st.subheader("Fit score by candidate")
-    chart_data = pd.DataFrame({
-        "Candidate": [x["profile"].name or x["candidate_id"] for x in results],
-        "Fit score": [x["score"] for x in results],
-    }).set_index("Candidate")
+    chart_data = pd.DataFrame({"Candidate": [x["profile"].name or x["candidate_id"] for x in results],
+        "Fit score": [x["score"] for x in results]}).set_index("Candidate")
     st.bar_chart(chart_data)
 
 with reports_tab:
     st.subheader("Candidate evaluation reports")
     candidate_ids = [item["candidate_id"] for item in results]
-    labels = {
-        item["candidate_id"]: f"{item['report']['rank']}. {item['report']['candidate_name']} ({item['candidate_id']})"
-        for item in results
-    }
+    labels = {item["candidate_id"]: f"{item['report']['rank']}. {item['report']['candidate_name']} ({item['candidate_id']})" for item in results}
     selected_id = st.selectbox("Choose a candidate", candidate_ids, format_func=lambda cid: labels[cid])
     selected = next(item for item in results if item["candidate_id"] == selected_id)
     report = selected["report"]
     st.markdown(f"### {report['candidate_name']} · #{report['rank']} · {report['overall_score']:.1f}/100")
     st.write(report["summary"])
+    if selected.get("validation", {}).get("status") == "verified":
+        st.success("Validator passed the candidate's source, match and report checks.")
+    else:
+        st.warning("Human review required: " + "; ".join(issue["issue"] for issue in selected.get("validation", {}).get("issues", [])))
     st.info(report["recommendation"] + " · Human review required")
     c1, c2 = st.columns(2)
     with c1:
@@ -164,29 +157,52 @@ with reports_tab:
         st.write(f"{exp_text} · {report['education'] or 'Not stated'}")
         st.markdown("**Other extracted skills**")
         st.write(", ".join(report["other_extracted_skills"]) or "None")
+    st.markdown("**Experience relevance analysis**")
+    exp_analysis = report.get("experience_analysis", {})
+    st.write(exp_analysis.get("relevance_label", "Not assessed"))
+    if exp_analysis.get("relevant_experience_snippets"):
+        st.markdown("Relevant experience evidence")
+        for snippet in exp_analysis["relevant_experience_snippets"]:
+            st.write(f"• {snippet}")
+    if exp_analysis.get("potentially_unrelated_experience"):
+        st.markdown("Potentially unrelated experience — human review")
+        for snippet in exp_analysis["potentially_unrelated_experience"]:
+            st.write(f"• {snippet}")
     st.markdown("**Score breakdown**")
     st.json(report["score_breakdown"])
-    st.markdown("**Source evidence**")
+    st.markdown("**Source evidence collected by Researcher Agent**")
     evidence = report.get("evidence", {})
     populated_evidence = {key: value for key, value in evidence.items() if value}
     for field_name, snippets in populated_evidence.items():
         st.write(f"**{field_name.replace('_', ' ').title()}:** " + " · ".join(snippets))
     if not populated_evidence:
         st.caption("No direct text evidence was captured for this profile.")
-    st.download_button(
-        "Download candidate report (JSON)",
-        data=json.dumps(report, indent=2, ensure_ascii=False),
-        file_name=f"{selected_id.lower()}_evaluation.json",
-        mime="application/json",
-    )
+    st.download_button("Download candidate report (JSON)", data=json.dumps(report, indent=2, ensure_ascii=False),
+        file_name=f"{selected_id.lower()}_evaluation.json", mime="application/json")
 
 with evaluation_tab:
-    st.subheader("Quality checks")
+    st.subheader("Validator results and benchmark metrics")
+    if run_info.get("status") == "verified":
+        st.success("Orchestrator Review completed: all validator checks passed.")
+    else:
+        st.warning(f"Orchestrator Review completed with {len(validation.get('issues', []))} warning(s). Inspect the validator findings below.")
+    checks = validation.get("checks", {})
+    check_cols = st.columns(3)
+    check_cols[0].metric("Source-supported profiles", f"{checks.get('source_supported_fields', 0)}/{len(results)}")
+    check_cols[1].metric("Skill evidence checks", f"{checks.get('skill_mentions_supported', 0)}/{len(results)}")
+    check_cols[2].metric("Report consistency", f"{checks.get('rank_score_report_consistent', 0)}/{len(results)}")
+    if validation.get("issues"):
+        st.markdown("**Validation warnings**")
+        st.dataframe(pd.DataFrame(validation["issues"]), use_container_width=True, hide_index=True)
+    else:
+        st.write("No validation warnings were returned.")
+
     if use_samples:
         with (DATA / "ground_truth.json").open(encoding="utf-8") as handle:
             ground_truth = json.load(handle)
         metrics = evaluate_results(results, ground_truth)
-        st.warning("These are benchmark results against KRYPT's synthetic demo labels, not the event organisers' hidden ground truth.")
+        st.divider()
+        st.warning("Benchmark values below use KRYPT's synthetic demo labels, not the event organisers' hidden ground truth.")
         st.caption(metrics["reference_label"])
         c = st.columns(3)
         c[0].metric("Job-skill precision", f"{metrics['mean_skill_precision'] * 100:.1f}%")
@@ -199,44 +215,91 @@ with evaluation_tab:
         c = st.columns(2)
         c[0].metric("Missing-field precision", f"{metrics['missing_field_precision'] * 100:.1f}%")
         c[1].metric("Missing-field recall", f"{metrics['missing_field_recall'] * 100:.1f}%")
-        with st.expander("What do these metrics mean?"):
-            st.write(
-                "**Job-skill precision:** proportion of extracted candidate skills that match the role. "
-                "**Required-skill recall:** proportion of job-required skills found. "
-                "**Extraction precision/recall:** extracted skills checked against the synthetic hand-labelled skill reference. "
-                "**NDCG:** ranking quality compared with synthetic relevance labels. "
-                "**Missing-field precision/recall:** whether absent fields were correctly flagged. "
-                "**Report consistency:** whether generated reports agree with their structured profiles and match output."
-            )
     else:
-        st.info("Upload the organisers' labelled dataset and its reference ranking / expected missing fields to calculate official benchmark accuracy.")
+        st.info("Upload the organisers' labelled dataset and reference ranking / expected missing fields to calculate official benchmark accuracy.")
         c = st.columns(2)
         c[0].metric("Job-skill precision", f"{mean(item['match']['precision'] for item in results) * 100:.1f}%")
         c[1].metric("Required-skill recall", f"{mean(item['match']['recall'] for item in results) * 100:.1f}%")
-    missing_rows = [
-        {"Candidate": item["profile"].name or item["candidate_id"],
-         "Missing fields": ", ".join(item["profile"].missing_fields) or "None"}
-        for item in results
-    ]
+
+    missing_rows = [{"Candidate": item["profile"].name or item["candidate_id"],
+        "Missing fields": ", ".join(item["profile"].missing_fields) or "None"} for item in results]
     st.markdown("**Missing information audit**")
     st.dataframe(pd.DataFrame(missing_rows), use_container_width=True, hide_index=True)
 
-with workflow_tab:
-    st.subheader("Four specialist agents, one orchestrated workflow")
-    stages = [
-        ("01 · Extraction Agent", "Reads each resume and extracts candidate details, experience, education, skills and missing fields."),
-        ("02 · Skill Matching Agent", "Normalizes aliases and custom skills, compares required/preferred skills, and calculates precision / recall."),
-        ("03 · Ranking Agent", "Applies an explainable weighted rubric: 65% required skills, 15% preferred skills, 10% experience and 10% education."),
-        ("04 · Report Agent", "Generates candidate reports with score breakdown, strengths, gaps, missing information and evidence snippets."),
+with architecture_tab:
+    st.subheader("Multi-Agent AI Architecture")
+    st.caption("This live run follows the architecture supplied by your team.")
+
+    with st.container(border=True):
+        st.markdown("### 🔵 USER INPUT / PROBLEM STATEMENT")
+        st.write(f"**Job:** {job.title}")
+        st.write(f"**Resume batch:** {len(resume_docs)} resumes · {len(job.required_skills)} required skills · {len(job.preferred_skills)} preferred skills")
+
+    st.markdown('<div class="flow-arrow">↓</div>', unsafe_allow_html=True)
+    with st.container(border=True):
+        st.markdown("### 🟣 ORCHESTRATOR AGENT")
+        st.caption("Team coordinator")
+        st.write("Understands the goal, delegates the work, coordinates agents, and tracks progress.")
+        orch_task = next((task for task in board.get("tasks", []) if task["agent"] == "Orchestrator Agent"), {})
+        st.write("Status: " + orch_task.get("status", "unknown"))
+
+    st.markdown('<div class="flow-arrow">↓</div>', unsafe_allow_html=True)
+    st.caption("Delegates independent resume and candidate analysis tasks in parallel where possible.")
+    agents = [
+        ("🧠 Agent 1: Researcher", "Finds information and gathers evidence.", "Extracts resume text, candidate details, skills, missing fields and source snippets.", "Researcher Agent"),
+        ("💡 Agent 2: Analyst", "Analyzes data and identifies insights.", "Matches required/preferred skills, detects gaps and flags potentially unrelated experience.", "Analyst Agent"),
+        ("🔧 Agent 3: Executor", "Uses tools and performs actual tasks.", "Calculates the weighted ranking and generates an evaluation report for every candidate.", "Executor Agent"),
+        ("🛡️ Agent 4: Validator", "Checks accuracy, errors and completion.", "Verifies extracted facts against source text and checks matching, ranks, scores and reports.", "Validator Agent"),
     ]
-    for heading, detail in stages:
-        with st.container(border=True):
-            st.markdown(f"**{heading}**")
-            st.write(detail)
+    task_by_name = {task["agent"]: task for task in board.get("tasks", [])}
+    cols = st.columns(2)
+    for index, (heading, strapline, detail, agent_name) in enumerate(agents):
+        with cols[index % 2]:
+            with st.container(border=True):
+                st.markdown(f"### {heading}")
+                st.caption(strapline)
+                st.write(detail)
+                task = task_by_name.get(agent_name, {})
+                st.write("Status: " + task.get("status", "unknown"))
+                if task.get("summary"):
+                    st.caption(task["summary"])
+
+    st.markdown('<div class="flow-arrow">↓</div>', unsafe_allow_html=True)
+    with st.container(border=True):
+        st.markdown("### 🟠 SHARED MEMORY / TASK BOARD")
+        st.write("Shared task status · Agent outputs · Evidence · Execution history")
+        task_rows = [{"Agent": task["agent"], "Status": task["status"],
+            "Outputs": task.get("output_count", 0), "Details": task.get("summary", "")}
+            for task in board.get("tasks", [])]
+        st.dataframe(pd.DataFrame(task_rows), use_container_width=True, hide_index=True)
+        st.caption(f"{len(board.get('evidence', []))} evidence entries · {len(board.get('history', []))} execution events recorded")
+        with st.expander("View shared evidence and execution history"):
+            st.markdown("**Evidence collected**")
+            st.dataframe(pd.DataFrame(board.get("evidence", [])), use_container_width=True, hide_index=True)
+            st.markdown("**Execution history**")
+            st.dataframe(pd.DataFrame(board.get("history", [])), use_container_width=True, hide_index=True)
+
+    st.markdown('<div class="flow-arrow">↓</div>', unsafe_allow_html=True)
+    with st.container(border=True):
+        st.markdown("### 🟢 ORCHESTRATOR REVIEW")
+        st.write("Combines agent outputs · Resolves report conflicts · Requests or performs corrections")
+        review_task = task_by_name.get("Orchestrator Review", {})
+        st.write("Status: " + review_task.get("status", "unknown"))
+        st.write(review_task.get("summary", "Review has not completed."))
+
+    st.markdown('<div class="flow-arrow">↓</div>', unsafe_allow_html=True)
+    final = board.get("final_result", {})
+    if final.get("status") == "verified":
+        st.success("## ✅ FINAL VERIFIED RESULT\n" + final.get("summary", "All checks passed."))
+    elif final.get("status") == "verified_with_warnings":
+        st.warning("## ⚠️ FINAL RESULT — HUMAN REVIEW REQUIRED\n" + final.get("summary", "Review warnings before relying on the ranking."))
+    else:
+        st.error("## ❌ PIPELINE NOT VERIFIED\n" + final.get("summary", "The run did not complete."))
+
     st.markdown("**Changing requirements**")
-    st.write("Edit required/preferred skills, minimum experience or education keywords in the sidebar. The orchestrator re-runs matching, ranking and reports using the new requirements.")
+    st.write("Change the role's required or preferred skills in the sidebar. The orchestrator starts a new run, so the same 15 resumes are re-analysed, re-ranked, re-validated and re-reported.")
     st.markdown("**Responsible use**")
-    st.write("KRYPT does not infer protected characteristics. Treat rankings as decision support, inspect original resumes, and have a human make every hiring decision.")
+    st.write("KRYPT is decision support. It does not infer protected characteristics, and a human reviewer must make every hiring decision.")
 
 st.divider()
-st.caption("KRYPT · Hackathon MVP · Built for transparent, reproducible resume screening")
+st.caption("KRYPT · Hackathon MVP · Four specialist agents coordinated by one Orchestrator")
