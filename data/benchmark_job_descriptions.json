@@ -1,0 +1,101 @@
+{
+  "label": "Synthetic cross-role benchmark for the 15 fictional sample resumes",
+  "scenarios": [
+    {
+      "scenario_id": "java_software_engineer",
+      "title": "Java Software Engineer",
+      "required_skills": [
+        "Java",
+        "C++"
+      ],
+      "preferred_skills": [
+        "SQL",
+        "Git"
+      ],
+      "min_experience": 3,
+      "education_keywords": [
+        "computer science",
+        "information technology",
+        "software"
+      ],
+      "responsibilities": [
+        "Develop and maintain Java applications",
+        "Work with object-oriented systems"
+      ],
+      "expected_top_candidate": "C010",
+      "test_focus": "Role change and re-ranking; candidate has direct Java and C++ evidence while ML resumes should not dominate this role."
+    },
+    {
+      "scenario_id": "business_intelligence_analyst",
+      "title": "Business Intelligence Analyst",
+      "required_skills": [
+        "Excel",
+        "Power BI",
+        "Data Visualization"
+      ],
+      "preferred_skills": [
+        "SQL",
+        "Communication"
+      ],
+      "min_experience": 2,
+      "education_keywords": [],
+      "responsibilities": [
+        "Build dashboards",
+        "Communicate business insights",
+        "Prepare operational reports"
+      ],
+      "expected_top_candidate": "C012",
+      "test_focus": "Adjacent business experience and non-ML role matching."
+    },
+    {
+      "scenario_id": "nlp_engineer",
+      "title": "NLP Engineer",
+      "required_skills": [
+        "Python",
+        "NLP",
+        "PyTorch"
+      ],
+      "preferred_skills": [
+        "AWS",
+        "Docker"
+      ],
+      "min_experience": 2,
+      "education_keywords": [
+        "computer science",
+        "information technology",
+        "artificial intelligence",
+        "data science"
+      ],
+      "responsibilities": [
+        "Build NLP pipelines",
+        "Train and evaluate language models",
+        "Deploy inference workflows"
+      ],
+      "expected_top_candidate": "C014",
+      "test_focus": "Specialist skill subset, aliases and preferred deployment skills."
+    },
+    {
+      "scenario_id": "cloud_data_engineer",
+      "title": "Cloud Data Engineer",
+      "required_skills": [
+        "Python",
+        "SQL",
+        "AWS",
+        "Docker"
+      ],
+      "preferred_skills": [
+        "Git",
+        "Power BI"
+      ],
+      "min_experience": 3,
+      "education_keywords": [],
+      "responsibilities": [
+        "Build ETL workflows",
+        "Deploy data services",
+        "Maintain cloud data pipelines"
+      ],
+      "expected_top_candidate": "C006",
+      "test_focus": "Data engineering profile should outrank ML specialists when role requirements change."
+    }
+  ]
+}
