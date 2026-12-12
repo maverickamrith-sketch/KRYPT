@@ -149,15 +149,19 @@ class ValidatorAgent:
 
             transferable = experience_analysis.get("transferable_skill_insights", [])
             required_preferred = {
-                skill.casefold() for skill in job.required_skills + job.preferred_skills
+                canonicalize_skills([skill])[0].casefold()
+                for skill in job.required_skills + job.preferred_skills
             }
             matched_skills = {
-                skill.casefold() for skill in match["matched_required"] + match["matched_preferred"]
+                canonicalize_skills([skill])[0].casefold()
+                for skill in match["matched_required"] + match["matched_preferred"]
             }
             transferable_errors = []
             for suggestion in transferable:
-                target = str(suggestion.get("target_skill", "")).casefold()
-                related = str(suggestion.get("related_skill", "")).casefold()
+                target_raw = str(suggestion.get("target_skill", ""))
+                related_raw = str(suggestion.get("related_skill", ""))
+                target = canonicalize_skills([target_raw])[0].casefold() if target_raw else ""
+                related = canonicalize_skills([related_raw])[0].casefold() if related_raw else ""
                 quote = str(suggestion.get("evidence", ""))
                 if (
                     target not in required_preferred
