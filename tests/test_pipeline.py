@@ -134,3 +134,47 @@ def test_custom_java_role_still_reranks_java_candidate_first():
     job = JobDescription(title="Java Systems Engineer", required_skills=["Java", "C++"])
     results = run_pipeline(resumes, job)
     assert results[0]["candidate_id"] == "C010"
+
+def test_screenshot_architecture_runs_and_task_board_records_each_stage():
+    from src.orchestrator import ResumeScreeningOrchestrator
+
+    resumes, job = load_demo()
+    orchestrator = ResumeScreeningOrchestrator()
+    results = orchestrator.run(resumes, job)
+    snapshot = orchestrator.last_run["task_board"]
+    statuses = {task["agent"]: task["status"] for task in snapshot["tasks"]}
+
+    assert len(results) == 15
+    assert statuses["Orchestrator Agent"] == "completed"
+    assert statuses["Researcher Agent"] == "completed"
+    assert statuses["Analyst Agent"] == "completed"
+    assert statuses["Executor Agent"] == "completed"
+    assert statuses["Validator Agent"] == "completed"
+    assert statuses["Orchestrator Review"] == "completed"
+    assert len(snapshot["evidence"]) > 0
+    assert len(snapshot["history"]) >= 10
+    assert orchestrator.last_run["status"] in {"verified", "verified_with_warnings"}
+
+
+def test_four_agents_surface_irrelevant_experience_without_silently_hiding_it():
+    from src.orchestrator import ResumeScreeningOrchestrator
+
+    resumes, job = load_demo()
+    results = ResumeScreeningOrchestrator().run(resumes, job)
+    by_id = {item["candidate_id"]: item for item in results}
+
+    assert by_id["C012"]["experience_analysis"]["potentially_unrelated_experience"]
+    assert by_id["C010"]["experience_analysis"]["potentially_unrelated_experience"]
+    assert by_id["C012"]["report"]["experience_analysis"]["relevance_label"]
+
+
+def test_validator_flags_a_tampered_report():
+    from src.orchestrator import ResumeScreeningOrchestrator
+    from src.agents.validator import ValidatorAgent
+
+    resumes, job = load_demo()
+    results = ResumeScreeningOrchestrator().run(resumes, job)
+    results[0]["report"]["overall_score"] = -1
+    audit = ValidatorAgent().validate(results, job)
+    assert audit["status"] == "needs_review"
+    assert any(issue["type"] == "report_consistency" for issue in audit["issues"])
