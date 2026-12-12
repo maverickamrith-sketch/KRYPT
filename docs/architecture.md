@@ -1,64 +1,75 @@
-# KRYPT architecture
+# KRYPT — Multi-Agent AI Architecture
 
-## Multi-agent workflow
+This implementation follows the architecture agreed by the team:
 
 ```text
-PDF / DOCX / TXT resumes + job description
-                  |
-                  v
-             Orchestrator
-                  |
-                  v
-          1. Extraction Agent
-       text -> typed ResumeProfile
-       fields + missing flags + evidence
-                  |
-                  v
-       2. Skill Matching Agent
-   aliases/custom skills -> matches/gaps
-       job precision + required recall
-                  |
-                  v
-           3. Ranking Agent
-      weighted score + score components
-                  |
-                  v
-            4. Report Agent
-  candidate report + evidence + human review
-                  |
-                  v
-         Streamlit dashboard / JSON
+USER INPUT / PROBLEM STATEMENT
+  job description + 15 resumes
+              |
+              v
+       ORCHESTRATOR AGENT
+ understands goal · delegates subtasks · coordinates agents · tracks progress
+              |
+              v
+      Parallel specialist work
+   +----------------+----------------+----------------+----------------+
+   | Researcher     | Analyst        | Executor       | Validator      |
+   | gathers facts  | analyses fit   | performs tasks | checks quality |
+   +----------------+----------------+----------------+----------------+
+              |
+              v
+      SHARED MEMORY / TASK BOARD
+    task status · agent outputs · evidence · execution history
+              |
+              v
+       ORCHESTRATOR REVIEW
+ combines outputs · resolves report conflicts · requests corrections
+              |
+              v
+        FINAL VERIFIED RESULT
+  ranked candidates · reports · validation status · warnings
 ```
 
-## Agent contracts
+## The four agents in the resume-screening problem
 
-| Agent | Input | Output | Responsibility |
+| Agent | Generic role in the team diagram | KRYPT responsibility | Main output |
 |---|---|---|---|
-| Extraction | Resume document (`filename`, `raw_text`, optional ID) | `ResumeProfile` | Extract structured facts, skills, evidence snippets and missing fields |
-| Skill Matching | `ResumeProfile` + `JobDescription` | Match dictionary | Canonicalize aliases, match required/preferred skills, identify gaps, compute precision/recall |
-| Ranking | Profiles + match outputs + job | Ordered candidate records | Apply configured weighted rubric and produce a score breakdown |
-| Report | Ranked candidate + rank + job title | JSON-compatible report | Summarize only extracted facts, matching results and evidence; require human review |
-| Orchestrator | Resume batch + job | Ranked reports | Run agents in dependency order; re-run matching/ranking/reporting when requirements change |
+| Researcher Agent | Finds information and gathers evidence | Processes each resume, extracts candidate facts, skills, missing fields, and source snippets. Resumes are researched concurrently. | Structured candidate profiles + source evidence |
+| Analyst Agent | Analyses data and identifies insights | Compares each profile to required/preferred job skills, calculates skill precision/recall, identifies gaps and flags potentially unrelated experience. Candidate analysis is concurrent. | Candidate-to-job analysis + relevance insights |
+| Executor Agent | Uses tools and performs actual tasks | Runs the transparent ranking rubric and creates one evaluation report for every candidate. | Ranked shortlist + candidate reports |
+| Validator Agent | Checks accuracy, errors and completion | Checks extracted fields against resume source text, rechecks skill matches, validates missing-information flags, score/rank order and report consistency. | Validation checks + warnings |
+
+## Orchestrator and shared memory
+
+The Orchestrator Agent accepts the job description and resume batch, starts the specialist stages, and coordinates their dependencies. Researcher and Analyst work independently across the candidate batch in parallel. Executor depends on their outputs; Validator depends on the completed reports.
+
+The shared task board records:
+- each agent's status, start/completion time, output count and summary;
+- evidence snippets collected by Researcher and Analyst;
+- a timestamped execution history;
+- the final verification status.
+
+Orchestrator Review combines the results. It can regenerate an inconsistent report from the already-computed candidate result. It does not silently alter source facts or hide a skill-matching conflict: those are preserved as warnings for human review.
 
 ## Scoring rules
 
-Default weights are 65% required skills, 15% preferred skills, 10% experience and 10% education. Each component is normalized to 0–1 before applying weights. An unconfigured criterion is neutral (1.0). If a configured field is absent, the candidate receives 0 for that component and the report flags the field. The final score is a ranking aid, not a probability of success.
+Default weights: 65% required-skill coverage, 15% preferred-skill coverage, 10% experience fit, and 10% education fit. Each component is normalized to 0–1 before applying weights. An unconfigured criterion is neutral (1.0). If a configured field is absent, the candidate receives 0 for that component and the report flags the field. Scores are decision support, not hiring decisions.
 
-## Evaluation
+## Evaluation and integrity
 
-- Job-skill precision: matched required/preferred skills divided by extracted candidate skills.
-- Required-skill recall: matched required skills divided by required skills in the job description.
-- Extraction precision/recall: profile skills compared with synthetic hand-labelled skills per demo candidate.
-- NDCG: predicted order compared with the synthetic relevance labels.
-- Missing-field precision/recall: detected absent fields compared with synthetic missing-field labels.
-- Report consistency: checks that report fields agree with the profile and match output.
+- Job-skill precision and required-skill recall measure matching output.
+- Extraction precision/recall compares extracted skills with the synthetic hand-labelled demo reference.
+- NDCG compares the predicted ordering with synthetic relevance labels.
+- Missing-field precision/recall checks absence flags.
+- Report consistency verifies that reports match structured profiles, scores and match outputs.
+- Validator checks confirm source support, match consistency, missing information and rank/report consistency.
 
-The synthetic benchmark allows repeatable local regression checks. It is not organiser ground truth. Official event scores require the organisers' own labels.
+The 15 fictional sample resumes intentionally include missing information and experience that is less relevant to the example AI/ML role. The included reference data is synthetic, not event-organiser ground truth. Official event accuracy must be measured using the organiser-provided labels.
 
-## Design decisions and limits
+## Technical limits and responsible use
 
-- The MVP is deterministic and has no external LLM/API dependency, so it is reproducible during judging.
-- The agents are separate modules with explicit input/output contracts coordinated by the orchestrator.
-- Skill extraction uses an editable alias list and phrase-level negation checks. It cannot fully understand resume context or every synonym.
-- PDF text extraction does not perform OCR. Scanned PDFs must be OCR-processed before upload.
-- Protected characteristics are not extracted or scored. Human review remains mandatory.
+- The current implementation is deterministic and requires no external model key.
+- Text-based PDF, DOCX and TXT files are supported. Scanned PDFs need OCR beforehand.
+- Skill discovery uses an editable alias dictionary and phrase-level negation checks; ambiguous wording needs human review.
+- Potentially unrelated experience is flagged, not silently discarded or used as an automatic rejection.
+- Protected characteristics are not extracted or scored. A human must make every hiring decision.
