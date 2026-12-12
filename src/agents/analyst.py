@@ -7,7 +7,7 @@ import re
 
 from ..models import JobDescription, ResumeProfile
 from ..skill_matching_agent import SkillMatchingAgent
-from ..skills import canonicalize_skills, skill_present
+from ..skills import canonicalize_skills, skill_evidence_supported, skill_present
 from ..task_board import SharedTaskBoard
 from ..gemini_client import GeminiService
 
@@ -217,7 +217,7 @@ class AnalystAgent:
                     and related
                     and evidence
                     and evidence in raw
-                    and skill_present(evidence, related)
+                    and skill_evidence_supported(evidence, related)
                 ):
                     transferable.append({
                         "target_skill": target,
