@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 
 from .models import ResumeProfile
-from .skills import extract_skills
+from .skills import extract_skills, skill_present
 
 EMAIL_RE = re.compile(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", re.I)
 PHONE_RE = re.compile(r"(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{2,5}\)?[\s.-]?)?\d{3,5}[\s.-]?\d{4,6}")
@@ -89,6 +89,11 @@ def extract_profile(text: str, filename: str = "resume.txt", candidate_id: str |
     education = _field_value(text, "education|qualification|degree") or (education_lines[0] if education_lines else None)
     certifications = [line for line in lines if re.search(r"certification|certified|certificate", line, re.I)]
     skills = extract_skills(text)
+    source_lines = [line for line in text.splitlines() if line.strip()]
+    skill_evidence = {
+        skill: [line for line in source_lines if skill_present(line, skill)][:3]
+        for skill in skills
+    }
 
     missing: list[str] = []
     for field_name, value in [
@@ -133,6 +138,7 @@ def extract_profile(text: str, filename: str = "resume.txt", candidate_id: str |
         raw_text=text,
         missing_fields=missing,
         evidence=evidence,
+        skill_evidence=skill_evidence,
     )
 
 
