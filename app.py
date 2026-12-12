@@ -289,66 +289,70 @@ with reports_tab:
         smtp_configured = False
         smtp_config_error = str(exc)
 
+    email_recipient = st.text_input(
+        "Recipient email address",
+        value=profile.email or "",
+        key=f"krypt_email_recipient_{selected_id}",
+        help="Pre-filled from the resume when available. Verify or correct it before sending.",
+    )
     if not profile.email:
-        st.warning("No valid email address was extracted from this resume. Add or correct the candidate's address before using email.")
+        st.warning("No valid email address was extracted. Enter and verify the recipient address manually.")
+    if smtp_config_error:
+        st.error(f"Email configuration issue: {smtp_config_error}")
+    elif not smtp_configured:
+        st.info("Email sending is not configured. Add SMTP settings to your local .env file; see .env.example. You can still review and download the draft below.")
     else:
-        st.write(f"Recipient: **{profile.email}**")
-        if smtp_config_error:
-            st.error(f"Email configuration issue: {smtp_config_error}")
-        elif not smtp_configured:
-            st.info("Email sending is not configured. Add SMTP settings to your local .env file; see .env.example. You can still review and download the draft below.")
-        else:
-            st.success("SMTP is configured. Sending still requires your review and explicit confirmation.")
+        st.success("SMTP is configured. Sending still requires your review and explicit confirmation.")
 
-        email_kind = st.selectbox(
-            "Email template",
-            ["Application received", "Interview invitation", "Request additional information"],
-            key=f"krypt_email_kind_{selected_id}",
-            help="Choose the message appropriate to a decision made by your hiring team. KRYPT does not send rejection messages based on model scores.",
+    email_kind = st.selectbox(
+        "Email template",
+        ["Application received", "Interview invitation", "Request additional information"],
+        key=f"krypt_email_kind_{selected_id}",
+        help="Choose the message appropriate to a decision made by your hiring team. KRYPT does not send rejection messages based on model scores.",
+    )
+    default_subject, default_body = build_candidate_email(
+        candidate_name=profile.name or "there",
+        job_title=job.title,
+        email_kind=email_kind,
+        missing_information=profile.missing_fields,
+    )
+    with st.form(f"krypt_email_form_{selected_id}"):
+        email_subject = st.text_input(
+            "Subject", value=default_subject,
+            key=f"krypt_email_subject_{selected_id}_{email_kind}",
         )
-        default_subject, default_body = build_candidate_email(
-            candidate_name=profile.name or "there",
-            job_title=job.title,
-            email_kind=email_kind,
-            missing_information=profile.missing_fields,
+        email_body = st.text_area(
+            "Message", value=default_body, height=220,
+            key=f"krypt_email_body_{selected_id}_{email_kind}",
         )
-        with st.form(f"krypt_email_form_{selected_id}"):
-            email_subject = st.text_input(
-                "Subject", value=default_subject,
-                key=f"krypt_email_subject_{selected_id}_{email_kind}",
-            )
-            email_body = st.text_area(
-                "Message", value=default_body, height=220,
-                key=f"krypt_email_body_{selected_id}_{email_kind}",
-            )
-            reviewed = st.checkbox(
-                "I have checked the recipient, content and hiring decision, and approve sending this email.",
-                key=f"krypt_email_reviewed_{selected_id}_{email_kind}",
-            )
-            send_clicked = st.form_submit_button(
-                "Send reviewed email",
-                type="primary",
-                use_container_width=True,
-                disabled=not (smtp_configured and reviewed),
-            )
-        st.download_button(
-            "Download email draft (.txt)",
-            data=f"To: {profile.email}\nSubject: {email_subject}\n\n{email_body}",
-            file_name=f"{selected_id.lower()}_email_draft.txt",
-            mime="text/plain",
-            key=f"krypt_email_draft_download_{selected_id}",
+        reviewed = st.checkbox(
+            "I have checked the recipient, content and hiring decision, and approve sending this email.",
+            key=f"krypt_email_reviewed_{selected_id}_{email_kind}",
         )
-        if send_clicked:
-            try:
-                send_candidate_email(
-                    recipient=profile.email,
-                    subject=email_subject,
-                    body=email_body,
-                    settings=smtp_settings,
-                )
-                st.success(f"Email sent to {profile.email}.")
-            except Exception as exc:
-                st.error(f"Email could not be sent: {exc}")
+        send_clicked = st.form_submit_button(
+            "Send reviewed email",
+            type="primary",
+            use_container_width=True,
+            disabled=not smtp_configured,
+        )
+    st.download_button(
+        "Download email draft (.txt)",
+        data=f"To: {email_recipient}\nSubject: {email_subject}\n\n{email_body}",
+        file_name=f"{selected_id.lower()}_email_draft.txt",
+        mime="text/plain",
+        key=f"krypt_email_draft_download_{selected_id}",
+    )
+    if send_clicked:
+        try:
+            send_candidate_email(
+                recipient=profile.email,
+                subject=email_subject,
+                body=email_body,
+                settings=smtp_settings,
+            )
+            st.success(f"Email sent to {profile.email}.")
+        except Exception as exc:
+            st.error(f"Email could not be sent: {exc}")
 
 with single_resume_tab:
     st.subheader("Single Resume Accuracy Lab")
