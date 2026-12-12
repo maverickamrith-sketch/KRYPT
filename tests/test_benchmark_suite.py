@@ -94,3 +94,17 @@ def test_alias_boundaries_and_negation_are_checked_separately():
     assert "SQL" in skills
     assert "Python" not in skills
     assert "Machine Learning" not in skills
+
+def test_single_resume_accuracy_requires_reference_labels_and_tracks_confusion():
+    from src.evaluation import evaluate_single_resume_match
+
+    metrics = evaluate_single_resume_match(
+        predicted_required_skills=["Python", "SQL"],
+        expected_present_skills=["Python", "Machine Learning"],
+        required_skills=["Python", "Machine Learning", "SQL", "Statistics"],
+    )
+    assert metrics["accuracy"] == 0.5
+    assert metrics["confusion"]["true_positive"] == 1
+    assert metrics["confusion"]["false_positive"] == 1
+    assert metrics["confusion"]["false_negative"] == 1
+    assert metrics["confusion"]["true_negative"] == 1
