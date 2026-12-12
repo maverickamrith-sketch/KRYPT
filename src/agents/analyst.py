@@ -7,7 +7,7 @@ import re
 
 from ..models import JobDescription, ResumeProfile
 from ..skill_matching_agent import SkillMatchingAgent
-from ..skills import skill_present
+from ..skills import canonicalize_skills, skill_present
 from ..task_board import SharedTaskBoard
 from ..gemini_client import GeminiService
 
@@ -198,16 +198,19 @@ class AnalystAgent:
 
             transferable = []
             required_targets = {
-                skill.casefold(): skill
+                canonicalize_skills([skill])[0].casefold(): skill
                 for skill in (job.required_skills + job.preferred_skills)
             }
-            verified_candidate_skills = {skill.casefold(): skill for skill in profile.skills}
+            verified_candidate_skills = {
+                canonicalize_skills([skill])[0].casefold(): skill
+                for skill in profile.skills
+            }
             for suggestion in item.get("transferable_skill_insights", [])[:3]:
                 target_raw = str(suggestion.get("target_skill", "") or "").strip()
                 related_raw = str(suggestion.get("related_skill", "") or "").strip()
                 evidence = str(suggestion.get("evidence", "") or "").strip()
-                target = required_targets.get(target_raw.casefold())
-                related = verified_candidate_skills.get(related_raw.casefold())
+                target = required_targets.get(canonicalize_skills([target_raw])[0].casefold()) if target_raw else None
+                related = verified_candidate_skills.get(canonicalize_skills([related_raw])[0].casefold()) if related_raw else None
                 if (
                     target
                     and target.casefold() not in {value.casefold() for value in output[candidate_id]["match"]["matched_required"] + output[candidate_id]["match"]["matched_preferred"]}
