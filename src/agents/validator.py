@@ -20,6 +20,8 @@ class ValidatorAgent:
             "match_consistent": 0,
             "rank_score_report_consistent": 0,
             "experience_evidence_supported": 0,
+            "skill_evidence_passport_supported": 0,
+            "transferable_suggestions_supported": 0,
         }
 
         for expected_rank, item in enumerate(ranked, start=1):
@@ -37,6 +39,21 @@ class ValidatorAgent:
                                "type": "source_evidence"})
             else:
                 checks["skill_mentions_supported"] += 1
+
+            invalid_skill_evidence = []
+            for skill, snippets in profile.skill_evidence.items():
+                for snippet in snippets:
+                    if snippet not in raw or not skill_present(snippet, skill):
+                        invalid_skill_evidence.append(skill)
+            if invalid_skill_evidence:
+                issues.append({
+                    "candidate_id": cid,
+                    "agent": self.name,
+                    "issue": "Evidence Passport contains unsupported skill quotes: " + ", ".join(sorted(set(invalid_skill_evidence))),
+                    "type": "evidence_passport",
+                })
+            else:
+                checks["skill_evidence_passport_supported"] += 1
 
             field_support = {
                 "name": (profile.name is None or profile.name.casefold() in raw.casefold()),
@@ -101,6 +118,55 @@ class ValidatorAgent:
                 })
             else:
                 checks["experience_evidence_supported"] += 1
+
+            passport_quotes = [
+                quote
+                for entry in report.get("evidence_passport", [])
+                for quote in entry.get("evidence", [])
+            ] + [
+                quote
+                for entry in report.get("extracted_skill_evidence", [])
+                for quote in entry.get("evidence", [])
+            ]
+            if any(quote not in raw for quote in passport_quotes):
+                issues.append({
+                    "candidate_id": cid,
+                    "agent": self.name,
+                    "issue": "Evidence Passport contains a quote not present in the original resume",
+                    "type": "evidence_passport",
+                })
+
+            transferable = experience_analysis.get("transferable_skill_insights", [])
+            required_preferred = {
+                skill.casefold() for skill in job.required_skills + job.preferred_skills
+            }
+            matched_skills = {
+                skill.casefold() for skill in match["matched_required"] + match["matched_preferred"]
+            }
+            transferable_errors = []
+            for suggestion in transferable:
+                target = str(suggestion.get("target_skill", "")).casefold()
+                related = str(suggestion.get("related_skill", "")).casefold()
+                quote = str(suggestion.get("evidence", ""))
+                if (
+                    target not in required_preferred
+                    or target in matched_skills
+                    or related not in {skill.casefold() for skill in profile.skills}
+                    or not quote
+                    or quote not in raw
+                    or not skill_present(quote, suggestion.get("related_skill", ""))
+                    or suggestion.get("affects_ranking") is not False
+                ):
+                    transferable_errors.append(suggestion)
+            if transferable_errors:
+                issues.append({
+                    "candidate_id": cid,
+                    "agent": self.name,
+                    "issue": "Transferable-skill suggestion failed source or separation checks",
+                    "type": "transferable_evidence",
+                })
+            else:
+                checks["transferable_suggestions_supported"] += 1
 
             consistent = (
                 0 <= item["score"] <= 100
