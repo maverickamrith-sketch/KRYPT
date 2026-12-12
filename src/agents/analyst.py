@@ -20,6 +20,11 @@ ROLE_RELEVANCE_HINTS = re.compile(
     r"nlp|natural language|data|algorithm|training|inference|computer vision|analytics",
     re.I,
 )
+NEGATED_ROLE_EVIDENCE = re.compile(
+    r"\b(?:no|not|without|lack(?:s|ing)?)\s+(?:[\w-]+\s+){0,2}"
+    r"(?:machine learning|ml|model|predictive? analytics|data science|analytics)\b",
+    re.I,
+)
 
 
 class AnalystAgent:
@@ -40,7 +45,11 @@ class AnalystAgent:
         potentially_unrelated: list[str] = []
         for line in experience_lines:
             has_skill_evidence = any(skill_present(line, skill) for skill in required_and_preferred)
-            has_domain_evidence = bool(ROLE_RELEVANCE_HINTS.search(line))
+            # Do not treat explicit negative statements (e.g. "no ML experience")
+            # as positive evidence merely because the keyword appears in the sentence.
+            has_domain_evidence = bool(ROLE_RELEVANCE_HINTS.search(line)) and not bool(
+                NEGATED_ROLE_EVIDENCE.search(line)
+            )
             if has_skill_evidence or has_domain_evidence:
                 relevant_lines.append(line.strip())
             else:
