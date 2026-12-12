@@ -7,11 +7,13 @@ from statistics import mean
 import pandas as pd
 import streamlit as st
 
-from src.evaluation import evaluate_results
+from src.evaluation import evaluate_results, evaluate_single_resume_match
 from src.gemini_client import GeminiService
 from src.extraction_agent import extract_text_from_bytes
 from src.models import JobDescription
 from src.orchestrator import ResumeScreeningOrchestrator
+from src.skills import canonicalize_skills
+from src.email_service import SMTPSettings, build_candidate_email, send_candidate_email
 
 ROOT = Path(__file__).parent
 DATA = ROOT / "data"
@@ -38,11 +40,28 @@ st.write("One job description. A batch of resumes. Four specialist agents coordi
 
 with st.sidebar:
     st.header("Screening input")
-    use_samples = st.toggle("Use 15 sample resumes", value=True, help="Loads the 15 fictional resumes included for the event demo.")
+    input_mode = st.radio(
+        "Resume input mode",
+        options=["15 sample resumes", "Upload resume batch", "Test a single resume"],
+        index=0,
+        help="Use the included demo set, upload several resumes, or test one resume against this job description.",
+    )
+    use_samples = input_mode == "15 sample resumes"
+    is_single_resume = input_mode == "Test a single resume"
     uploaded_files = []
-    if not use_samples:
-        uploaded_files = st.file_uploader("Upload resumes", type=["pdf", "docx", "txt"], accept_multiple_files=True,
-            help="Text-based PDFs, DOCX and TXT are supported. Scanned PDFs need OCR first.") or []
+    single_uploaded_file = None
+    if input_mode == "Upload resume batch":
+        uploaded_files = st.file_uploader(
+            "Upload resumes", type=["pdf", "docx", "txt"], accept_multiple_files=True,
+            help="Text-based PDFs, DOCX and TXT are supported. Scanned PDFs need OCR first.",
+            key="krypt_batch_resume_uploader",
+        ) or []
+    elif is_single_resume:
+        single_uploaded_file = st.file_uploader(
+            "Upload one resume", type=["pdf", "docx", "txt"], accept_multiple_files=False,
+            help="Upload one text-based PDF, DOCX or TXT file. Scanned PDFs need OCR first.",
+            key="krypt_single_resume_uploader",
+        )
     st.divider()
     title = st.text_input("Job title", value=sample_job["title"])
     required_text = st.text_area("Required skills (comma-separated)", value=", ".join(sample_job["required_skills"]), height=90)
@@ -75,18 +94,33 @@ resume_docs: list[dict] = []
 input_errors: list[str] = []
 if use_samples:
     resume_docs = sample_resumes
-else:
+elif input_mode == "Upload resume batch":
     for index, uploaded in enumerate(uploaded_files, start=1):
         try:
             raw_text = extract_text_from_bytes(uploaded.getvalue(), uploaded.name)
             resume_docs.append({"candidate_id": f"UPLOAD-{index:03d}", "filename": uploaded.name, "raw_text": raw_text})
         except Exception as exc:
             input_errors.append(f"{uploaded.name}: {exc}")
+elif is_single_resume and single_uploaded_file is not None:
+    try:
+        raw_text = extract_text_from_bytes(single_uploaded_file.getvalue(), single_uploaded_file.name)
+        resume_docs.append({
+            "candidate_id": "SINGLE-001",
+            "filename": single_uploaded_file.name,
+            "raw_text": raw_text,
+        })
+    except Exception as exc:
+        input_errors.append(f"{single_uploaded_file.name}: {exc}")
 
 for error in input_errors:
     st.error(error)
 if not resume_docs:
-    st.info("Choose the 15 sample resumes or upload at least one PDF, DOCX or TXT resume to begin.")
+    if is_single_resume:
+        st.info("Upload one PDF, DOCX or TXT resume in the sidebar to start the single-resume test.")
+    elif input_mode == "Upload resume batch":
+        st.info("Upload at least one PDF, DOCX or TXT resume in the sidebar to start batch screening.")
+    else:
+        st.info("Choose the sample resume set or upload resumes to begin.")
     st.stop()
 if not job.required_skills:
     st.warning("Add at least one required skill for meaningful required-skill recall scoring.")
@@ -118,9 +152,9 @@ m2.metric("Top candidate fit", f"{top['score']:.1f}/100")
 m3.metric("Average required-skill recall", f"{mean_recall * 100:.1f}%")
 m4.metric("Final pipeline status", "Verified" if run_info.get("status") == "verified" else "Review flagged")
 
-ranking_tab, reports_tab, what_if_tab, evaluation_tab, architecture_tab = st.tabs([
-    "🏆 Candidate ranking", "📄 Candidate reports", "🔬 What-If Simulator",
-    "🧪 Evaluation & audit", "🏗️ Agent architecture"
+ranking_tab, reports_tab, single_resume_tab, what_if_tab, evaluation_tab, architecture_tab = st.tabs([
+    "🏆 Candidate ranking", "📄 Candidate reports", "🧪 Single Resume Lab",
+    "🔬 What-If Simulator", "🧪 Evaluation & audit", "🏗️ Agent architecture"
 ])
 
 with ranking_tab:
@@ -242,6 +276,136 @@ with reports_tab:
         st.caption("No direct text evidence was captured for this profile.")
     st.download_button("Download candidate report (JSON)", data=json.dumps(report, indent=2, ensure_ascii=False),
         file_name=f"{selected_id.lower()}_evaluation.json", mime="application/json")
+
+    st.markdown("### ✉️ Candidate email")
+    st.caption("KRYPT prepares a personalised draft. Review and edit it before sending. Emails are never sent automatically from a ranking or score.")
+    try:
+        smtp_settings = SMTPSettings.from_env()
+        smtp_configured = smtp_settings.is_configured
+        smtp_config_error = None
+    except ValueError as exc:
+        smtp_settings = None
+        smtp_configured = False
+        smtp_config_error = str(exc)
+
+    if not profile.email:
+        st.warning("No valid email address was extracted from this resume. Add or correct the candidate's address before using email.")
+    else:
+        st.write(f"Recipient: **{profile.email}**")
+        if smtp_config_error:
+            st.error(f"Email configuration issue: {smtp_config_error}")
+        elif not smtp_configured:
+            st.info("Email sending is not configured. Add SMTP settings to your local .env file; see .env.example. You can still review and download the draft below.")
+        else:
+            st.success("SMTP is configured. Sending still requires your review and explicit confirmation.")
+
+        email_kind = st.selectbox(
+            "Email template",
+            ["Application received", "Interview invitation", "Request additional information"],
+            key=f"krypt_email_kind_{selected_id}",
+            help="Choose the message appropriate to a decision made by your hiring team. KRYPT does not send rejection messages based on model scores.",
+        )
+        default_subject, default_body = build_candidate_email(
+            candidate_name=profile.name or "there",
+            job_title=job.title,
+            email_kind=email_kind,
+            missing_information=profile.missing_fields,
+        )
+        with st.form(f"krypt_email_form_{selected_id}"):
+            email_subject = st.text_input(
+                "Subject", value=default_subject,
+                key=f"krypt_email_subject_{selected_id}_{email_kind}",
+            )
+            email_body = st.text_area(
+                "Message", value=default_body, height=220,
+                key=f"krypt_email_body_{selected_id}_{email_kind}",
+            )
+            reviewed = st.checkbox(
+                "I have checked the recipient, content and hiring decision, and approve sending this email.",
+                key=f"krypt_email_reviewed_{selected_id}_{email_kind}",
+            )
+            send_clicked = st.form_submit_button(
+                "Send reviewed email",
+                type="primary",
+                use_container_width=True,
+                disabled=not (smtp_configured and reviewed),
+            )
+        st.download_button(
+            "Download email draft (.txt)",
+            data=f"To: {profile.email}\nSubject: {email_subject}\n\n{email_body}",
+            file_name=f"{selected_id.lower()}_email_draft.txt",
+            mime="text/plain",
+            key=f"krypt_email_draft_download_{selected_id}",
+        )
+        if send_clicked:
+            try:
+                send_candidate_email(
+                    recipient=profile.email,
+                    subject=email_subject,
+                    body=email_body,
+                    settings=smtp_settings,
+                )
+                st.success(f"Email sent to {profile.email}.")
+            except Exception as exc:
+                st.error(f"Email could not be sent: {exc}")
+
+with single_resume_tab:
+    st.subheader("Single Resume Accuracy Lab")
+    if not is_single_resume:
+        st.info("Choose **Test a single resume** in the sidebar and upload one resume to use this lab.")
+    else:
+        single_result = results[0]
+        single_profile = single_result["profile"]
+        single_match = single_result["match"]
+        st.markdown(f"### {single_profile.name or single_profile.filename}")
+        s1, s2, s3 = st.columns(3)
+        s1.metric("Role fit score", f"{single_result['score']:.1f}/100")
+        s2.metric("Required skills matched", f"{len(single_match['matched_required'])}/{len(job.required_skills)}")
+        s3.metric("Required-skill coverage", f"{single_match['recall'] * 100:.1f}%")
+        st.caption("Fit score and coverage describe this resume's match to the current role. They are not accuracy measurements.")
+
+        passport_rows = [
+            {
+                "Required skill": row["skill"],
+                "Model result": row["status"],
+                "Evidence from uploaded resume": " | ".join(row["evidence"]) or "No direct quote found",
+            }
+            for row in single_result["report"].get("evidence_passport", [])
+            if row.get("category") == "Required"
+        ]
+        st.markdown("**Required-skill evidence check**")
+        st.dataframe(pd.DataFrame(passport_rows), use_container_width=True, hide_index=True)
+
+        st.markdown("### Calculate actual matching accuracy")
+        st.write("Enter the skills you have independently checked are genuinely present in this resume. KRYPT compares those reference labels with its predictions for the current job's required skills.")
+        expected_skills_text = st.text_area(
+            "Verified skills present in this resume (comma-separated)",
+            placeholder="Python, SQL, Machine Learning, Scikit-learn",
+            key="krypt_single_ground_truth_skills",
+            help="Use manual/source-verified labels. Leave blank to see match coverage only; accuracy cannot be calculated without reference labels.",
+        )
+        expected_skills = canonicalize_skills(split_csv(expected_skills_text))
+        if not expected_skills:
+            st.info("Add independently verified skill labels above to calculate accuracy, precision, recall and F1. This avoids treating the model's own output as its answer key.")
+        else:
+            single_metrics = evaluate_single_resume_match(
+                predicted_required_skills=single_match["matched_required"],
+                expected_present_skills=expected_skills,
+                required_skills=job.required_skills,
+            )
+            metric_cols = st.columns(4)
+            metric_cols[0].metric("Accuracy", f"{single_metrics['accuracy'] * 100:.1f}%")
+            metric_cols[1].metric("Precision", f"{single_metrics['precision'] * 100:.1f}%")
+            metric_cols[2].metric("Recall", f"{single_metrics['recall'] * 100:.1f}%")
+            metric_cols[3].metric("F1 score", f"{single_metrics['f1'] * 100:.1f}%")
+            cm = single_metrics["confusion"]
+            st.caption(
+                f"True positives: {cm['true_positive']} · False positives: {cm['false_positive']} · "
+                f"False negatives: {cm['false_negative']} · True negatives: {cm['true_negative']} · "
+                f"Required-skill checks: {cm['total_pairs']}"
+            )
+            st.dataframe(pd.DataFrame(single_metrics["rows"]), use_container_width=True, hide_index=True)
+            st.warning("These metrics are only as reliable as the manually verified labels you entered. They measure required-skill matching for this one resume and this one job, not hiring success or general model accuracy.")
 
 with what_if_tab:
     st.subheader("What-If Recruitment Simulator")
@@ -367,7 +531,10 @@ with evaluation_tab:
         c[0].metric("Missing-field precision", f"{metrics['missing_field_precision'] * 100:.1f}%")
         c[1].metric("Missing-field recall", f"{metrics['missing_field_recall'] * 100:.1f}%")
     else:
-        st.info("Upload the organisers' labelled dataset and reference ranking / expected missing fields to calculate official benchmark accuracy.")
+        if is_single_resume:
+            st.info("For a single uploaded resume, add independently verified skill labels in the Single Resume Lab to calculate per-resume accuracy.")
+        else:
+            st.info("Upload an independently labelled benchmark dataset and reference ranking / expected missing fields to calculate benchmark accuracy.")
         c = st.columns(2)
         c[0].metric("Job-skill precision", f"{mean(item['match']['precision'] for item in results) * 100:.1f}%")
         c[1].metric("Required-skill recall", f"{mean(item['match']['recall'] for item in results) * 100:.1f}%")
