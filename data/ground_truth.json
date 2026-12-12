@@ -1,33 +1,210 @@
 {
   "label": "Synthetic demo reference — not organiser ground truth",
-  "reference_ranking": ["C001", "C002", "C003", "C004", "C008", "C011", "C014", "C005", "C007", "C009", "C013", "C006", "C010", "C012", "C015"],
+  "reference_ranking": [
+    "C001",
+    "C002",
+    "C003",
+    "C004",
+    "C008",
+    "C011",
+    "C014",
+    "C005",
+    "C007",
+    "C009",
+    "C013",
+    "C006",
+    "C010",
+    "C012",
+    "C015"
+  ],
   "relevance_by_id": {
-    "C001": 4, "C002": 4, "C003": 4, "C004": 4, "C005": 3,
-    "C006": 2, "C007": 3, "C008": 4, "C009": 3, "C010": 1,
-    "C011": 4, "C012": 0, "C013": 3, "C014": 4, "C015": 0
+    "C001": 4,
+    "C002": 4,
+    "C003": 4,
+    "C004": 4,
+    "C005": 3,
+    "C006": 2,
+    "C007": 3,
+    "C008": 4,
+    "C009": 3,
+    "C010": 1,
+    "C011": 4,
+    "C012": 0,
+    "C013": 3,
+    "C014": 4,
+    "C015": 0
   },
   "expected_missing_fields": {
-    "C004": ["email", "phone"],
-    "C009": ["experience"],
-    "C013": ["education"],
-    "C015": ["education"]
+    "C004": [
+      "email",
+      "phone"
+    ],
+    "C009": [
+      "experience"
+    ],
+    "C013": [
+      "education"
+    ],
+    "C015": [
+      "education"
+    ]
   },
   "expected_skills_by_id": {
-    "C001": ["Python", "Machine Learning", "SQL", "Statistics", "Scikit-learn", "TensorFlow", "Pandas", "NumPy", "Docker", "Git"],
-    "C002": ["Python", "Machine Learning", "SQL", "Statistics", "PyTorch", "Pandas", "NumPy", "NLP", "AWS", "Git"],
-    "C003": ["Python", "Machine Learning", "SQL", "Statistics", "Scikit-learn", "TensorFlow", "Pandas", "Data Preprocessing"],
-    "C004": ["Python", "Machine Learning", "SQL", "Statistics", "Scikit-learn", "Pandas", "NumPy", "Git"],
-    "C005": ["Python", "SQL", "Statistics", "Scikit-learn", "Pandas", "NumPy", "Data Preprocessing"],
-    "C006": ["Python", "SQL", "Docker", "AWS", "Git", "Power BI", "Data Visualization"],
-    "C007": ["Python", "Machine Learning", "SQL", "Statistics", "Scikit-learn", "Git"],
-    "C008": ["Python", "Machine Learning", "SQL", "TensorFlow", "NumPy", "Docker", "Git", "Data Preprocessing"],
-    "C009": ["Python", "Machine Learning", "SQL", "Statistics", "Scikit-learn", "Pandas", "NumPy", "NLP"],
-    "C010": ["SQL", "Git", "Java", "C++", "Communication", "Project Management"],
-    "C011": ["Python", "Machine Learning", "SQL", "Statistics", "Scikit-learn", "TensorFlow", "Pandas", "Deep Learning", "NLP"],
-    "C012": ["Excel", "Power BI", "Data Visualization", "Communication", "Project Management"],
-    "C013": ["Python", "Machine Learning", "SQL", "Statistics", "Scikit-learn", "Pandas", "Git"],
-    "C014": ["Python", "Machine Learning", "SQL", "Statistics", "PyTorch", "Pandas", "NLP", "Docker", "AWS", "Git"],
-    "C015": ["Excel", "Communication", "Project Management"]
+    "C001": [
+      "Python",
+      "Machine Learning",
+      "SQL",
+      "Statistics",
+      "Scikit-learn",
+      "TensorFlow",
+      "Pandas",
+      "NumPy",
+      "Docker",
+      "Git"
+    ],
+    "C002": [
+      "Python",
+      "Machine Learning",
+      "SQL",
+      "NLP",
+      "PyTorch",
+      "Statistics",
+      "Pandas",
+      "NumPy",
+      "Git",
+      "AWS",
+      "Scikit-learn"
+    ],
+    "C003": [
+      "Python",
+      "Machine Learning",
+      "SQL",
+      "Statistics",
+      "Scikit-learn",
+      "TensorFlow",
+      "Pandas",
+      "Data Preprocessing"
+    ],
+    "C004": [
+      "Python",
+      "Machine Learning",
+      "SQL",
+      "Statistics",
+      "Scikit-learn",
+      "Pandas",
+      "NumPy",
+      "Git"
+    ],
+    "C005": [
+      "Python",
+      "SQL",
+      "Statistics",
+      "Scikit-learn",
+      "Pandas",
+      "NumPy",
+      "Data Preprocessing"
+    ],
+    "C006": [
+      "Python",
+      "SQL",
+      "Docker",
+      "AWS",
+      "Git",
+      "Power BI",
+      "Data Visualization"
+    ],
+    "C007": [
+      "Python",
+      "Machine Learning",
+      "SQL",
+      "Statistics",
+      "Scikit-learn",
+      "Git"
+    ],
+    "C008": [
+      "Python",
+      "Machine Learning",
+      "SQL",
+      "TensorFlow",
+      "NumPy",
+      "Docker",
+      "Git",
+      "Data Preprocessing"
+    ],
+    "C009": [
+      "Python",
+      "Machine Learning",
+      "SQL",
+      "Statistics",
+      "Scikit-learn",
+      "Pandas",
+      "NumPy",
+      "NLP"
+    ],
+    "C010": [
+      "SQL",
+      "Git",
+      "Java",
+      "C++",
+      "Communication",
+      "Project Management"
+    ],
+    "C011": [
+      "Python",
+      "Machine Learning",
+      "SQL",
+      "Statistics",
+      "Scikit-learn",
+      "TensorFlow",
+      "Pandas",
+      "Deep Learning",
+      "NLP"
+    ],
+    "C012": [
+      "Excel",
+      "Power BI",
+      "Data Visualization",
+      "Communication",
+      "Project Management"
+    ],
+    "C013": [
+      "Python",
+      "Machine Learning",
+      "SQL",
+      "Statistics",
+      "Scikit-learn",
+      "Pandas",
+      "Git"
+    ],
+    "C014": [
+      "Python",
+      "Machine Learning",
+      "SQL",
+      "Statistics",
+      "PyTorch",
+      "Pandas",
+      "NLP",
+      "Docker",
+      "AWS",
+      "Git"
+    ],
+    "C015": [
+      "Excel",
+      "Communication",
+      "Project Management"
+    ]
   },
-  "skill_label_note": "Synthetic hand-labelled benchmark based on the fictional sample resumes; not organiser ground truth."
+  "skill_label_note": "Synthetic hand-labelled benchmark based on the fictional sample resumes; not organiser ground truth.",
+  "match_benchmark": {
+    "job_title": "Entry-Level AI / Machine Learning Engineer",
+    "required_skills": [
+      "Python",
+      "Machine Learning",
+      "SQL",
+      "Statistics",
+      "Scikit-learn"
+    ],
+    "basis": "For each candidate, expected required-skill positives are derived from the independently labelled expected_skills_by_id list. All other required-skill pairs are negative.",
+    "warning": "Synthetic benchmark labels for fictional resumes; this is not organiser ground truth and does not measure real-world hiring success."
+  }
 }
