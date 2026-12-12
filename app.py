@@ -334,11 +334,14 @@ with evaluation_tab:
     else:
         st.warning(f"Orchestrator Review completed with {len(validation.get('issues', []))} warning(s). Inspect the validator findings below.")
     checks = validation.get("checks", {})
-    check_cols = st.columns(3)
+    check_cols = st.columns(4)
     check_cols[0].metric("Source-supported profiles", f"{checks.get('source_supported_fields', 0)}/{len(results)}")
-    check_cols[1].metric("Skill evidence checks", f"{checks.get('skill_mentions_supported', 0)}/{len(results)}")
-    check_cols[2].metric("Report consistency", f"{checks.get('rank_score_report_consistent', 0)}/{len(results)}")
-    st.metric("Analyst evidence supported by source", f"{checks.get('experience_evidence_supported', 0)}/{len(results)}")
+    check_cols[1].metric("Skill mentions supported", f"{checks.get('skill_mentions_supported', 0)}/{len(results)}")
+    check_cols[2].metric("Evidence Passport checks", f"{checks.get('skill_evidence_passport_supported', 0)}/{len(results)}")
+    check_cols[3].metric("Report consistency", f"{checks.get('rank_score_report_consistent', 0)}/{len(results)}")
+    second_checks = st.columns(2)
+    second_checks[0].metric("Analyst evidence supported", f"{checks.get('experience_evidence_supported', 0)}/{len(results)}")
+    second_checks[1].metric("Transferable suggestions supported", f"{checks.get('transferable_suggestions_supported', 0)}/{len(results)}")
     if validation.get("issues"):
         st.markdown("**Validation warnings**")
         st.dataframe(pd.DataFrame(validation["issues"]), use_container_width=True, hide_index=True)
@@ -395,10 +398,10 @@ with architecture_tab:
     st.markdown('<div class="flow-arrow">↓</div>', unsafe_allow_html=True)
     st.caption("Delegates independent resume and candidate analysis tasks in parallel where possible.")
     agents = [
-        ("🧠 Agent 1: Researcher", "Finds information and gathers evidence.", "Uses Gemini to interpret resume content and extract candidate facts/skills with verbatim source evidence; deterministic extraction remains the fallback.", "Researcher Agent"),
-        ("💡 Agent 2: Analyst", "Analyzes data and identifies insights.", "Uses Gemini to assess contextual job relevance and experience; exact supporting quotes are checked against source text. Skill precision/recall stays deterministic.", "Analyst Agent"),
-        ("🔧 Agent 3: Executor", "Uses tools and performs actual tasks.", "Calculates the weighted ranking and generates an evaluation report for every candidate.", "Executor Agent"),
-        ("🛡️ Agent 4: Validator", "Checks accuracy, errors and completion.", "Verifies extracted facts against source text and checks matching, ranks, scores and reports.", "Validator Agent"),
+        ("🧠 Agent 1: Researcher", "Finds information and gathers evidence.", "Uses Gemini to extract candidate facts and skills, building the source-linked Evidence Passport. Deterministic extraction is the fallback.", "Researcher Agent"),
+        ("💡 Agent 2: Analyst", "Analyzes data and identifies insights.", "Uses Gemini for contextual experience relevance and transferable-skill hypotheses. Quotes must match the source; suggestions never count as verified skills.", "Analyst Agent"),
+        ("🔧 Agent 3: Executor", "Uses tools and performs actual tasks.", "Calculates the deterministic weighted ranking, generates candidate reports and powers the What-If ranking comparison.", "Executor Agent"),
+        ("🛡️ Agent 4: Validator", "Checks accuracy, errors and completion.", "Verifies extracted facts, per-skill Evidence Passports, transferable-skill quotes, matching, ranks and reports.", "Validator Agent"),
     ]
     task_by_name = {task["agent"]: task for task in board.get("tasks", [])}
     cols = st.columns(2)
