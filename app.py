@@ -189,6 +189,7 @@ with reports_tab:
     labels = {item["candidate_id"]: f"{item['report']['rank']}. {item['report']['candidate_name']} ({item['candidate_id']})" for item in results}
     selected_id = st.selectbox("Choose a candidate", candidate_ids, format_func=lambda cid: labels[cid])
     selected = next(item for item in results if item["candidate_id"] == selected_id)
+    profile = selected["profile"]
     report = selected["report"]
     st.markdown(f"### {report['candidate_name']} · #{report['rank']} · {report['overall_score']:.1f}/100")
     st.write(report["summary"])
@@ -394,7 +395,10 @@ with single_resume_tab:
                 required_skills=job.required_skills,
             )
             metric_cols = st.columns(4)
-            metric_cols[0].metric("Accuracy", f"{single_metrics['accuracy'] * 100:.1f}%")
+            metric_cols[0].metric(
+                "Accuracy",
+                f"{single_metrics['accuracy'] * 100:.1f}%" if single_metrics["accuracy"] is not None else "N/A",
+            )
             metric_cols[1].metric("Precision", f"{single_metrics['precision'] * 100:.1f}%")
             metric_cols[2].metric("Recall", f"{single_metrics['recall'] * 100:.1f}%")
             metric_cols[3].metric("F1 score", f"{single_metrics['f1'] * 100:.1f}%")
