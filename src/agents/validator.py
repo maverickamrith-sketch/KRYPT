@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 
 from ..models import JobDescription, ResumeProfile
-from ..skills import canonicalize_skills, skill_present
+from ..skills import canonicalize_skills, extract_skills, skill_present
 
 
 class ValidatorAgent:
@@ -29,15 +29,14 @@ class ValidatorAgent:
             raw = profile.raw_text or ""
             checks["candidate_count"] += 1
 
-            # Validate that every extracted skill has a phrase-level source mention.
             unsupported_skills = [skill for skill in profile.skills if not skill_present(raw, skill)]
             if unsupported_skills:
                 issues.append({"candidate_id": cid, "agent": self.name,
-                               "issue": "Unsupported extracted skills: " + ", ".join(unsupported_skills)})
+                               "issue": "Unsupported extracted skills: " + ", ".join(unsupported_skills),
+                               "type": "source_evidence"})
             else:
                 checks["skill_mentions_supported"] += 1
 
-            # Check extracted fields against their source content, not merely non-empty values.
             field_support = {
                 "name": (profile.name is None or profile.name.casefold() in raw.casefold()),
                 "email": (profile.email is None or profile.email.casefold() in raw.casefold()),
@@ -52,7 +51,8 @@ class ValidatorAgent:
             if not all(field_support.values()):
                 failed = [field for field, valid in field_support.items() if not valid]
                 issues.append({"candidate_id": cid, "agent": self.name,
-                               "issue": "Source support check failed for: " + ", ".join(failed)})
+                               "issue": "Source support check failed for: " + ", ".join(failed),
+                               "type": "source_evidence"})
             else:
                 checks["source_supported_fields"] += 1
 
@@ -68,22 +68,24 @@ class ValidatorAgent:
                 checks["missing_information_consistent"] += 1
             else:
                 issues.append({"candidate_id": cid, "agent": self.name,
-                               "issue": "Missing-information flags do not match empty extracted fields"})
+                               "issue": "Missing-information flags do not match empty extracted fields",
+                               "type": "missing_information"})
 
             required = canonicalize_skills(job.required_skills)
             preferred = canonicalize_skills(job.preferred_skills)
-            expected_required = [skill for skill in required if skill_present(raw, skill)]
-            expected_preferred = [skill for skill in preferred if skill_present(raw, skill)]
+            detected = set(canonicalize_skills(extract_skills(raw)))
+            expected_required = [skill for skill in required if skill in detected or skill_present(raw, skill)]
+            expected_preferred = [skill for skill in preferred if skill in detected or skill_present(raw, skill)]
             if set(expected_required) == set(match["matched_required"]) and set(expected_preferred) == set(match["matched_preferred"]):
                 checks["match_consistent"] += 1
             else:
                 issues.append({"candidate_id": cid, "agent": self.name,
-                               "issue": "Skill matching output differs from source-text verification"})
+                               "issue": "Skill matching output differs from source-text verification",
+                               "type": "matching"})
 
             consistent = (
-                item["score"] >= 0
-                and item["score"] <= 100
-                and item["rank"] == expected_rank
+                0 <= item["score"] <= 100
+                and item.get("rank") == expected_rank
                 and report.get("candidate_id") == cid
                 and report.get("rank") == expected_rank
                 and report.get("overall_score") == item["score"]
@@ -95,7 +97,8 @@ class ValidatorAgent:
                 checks["rank_score_report_consistent"] += 1
             else:
                 issues.append({"candidate_id": cid, "agent": self.name,
-                               "issue": "Rank, score or report consistency check failed"})
+                               "issue": "Rank, score or report consistency check failed",
+                               "type": "report_consistency"})
 
         return {
             "status": "passed" if not issues else "needs_review",
