@@ -123,3 +123,63 @@ def evaluate_results(results: list[dict], ground_truth: dict) -> dict:
         "reference_label": ground_truth.get("label", "Reference dataset"),
         "match_benchmark_label": match_spec.get("warning", "No match benchmark disclaimer supplied."),
     }
+
+def evaluate_single_resume_match(
+    predicted_required_skills: list[str],
+    expected_present_skills: list[str],
+    required_skills: list[str],
+) -> dict:
+    """Evaluate one resume against human-labelled skills for the active job.
+
+    Accuracy is only meaningful when expected_present_skills contains an
+    independently reviewed ground-truth label set for the uploaded resume.
+    """
+    from .skills import canonicalize_skills
+
+    required = canonicalize_skills(required_skills)
+    predicted = set(canonicalize_skills(predicted_required_skills)) & set(required)
+    expected = set(canonicalize_skills(expected_present_skills)) & set(required)
+
+    tp = fp = fn = tn = 0
+    rows = []
+    for skill in required:
+        expected_yes = skill in expected
+        predicted_yes = skill in predicted
+        if expected_yes and predicted_yes:
+            tp += 1
+            status = "Correct match"
+        elif not expected_yes and predicted_yes:
+            fp += 1
+            status = "False positive"
+        elif expected_yes and not predicted_yes:
+            fn += 1
+            status = "False negative"
+        else:
+            tn += 1
+            status = "Correct non-match"
+        rows.append({
+            "skill": skill,
+            "expected_present": expected_yes,
+            "model_matched": predicted_yes,
+            "result": status,
+        })
+
+    precision, recall = _precision_recall(tp, fp, fn)
+    total = tp + fp + fn + tn
+    accuracy = (tp + tn) / total if total else None
+    return {
+        "accuracy": round(accuracy, 4) if accuracy is not None else None,
+        "precision": round(precision, 4),
+        "recall": round(recall, 4),
+        "f1": round(_f1(precision, recall), 4),
+        "confusion": {
+            "true_positive": tp,
+            "false_positive": fp,
+            "false_negative": fn,
+            "true_negative": tn,
+            "total_pairs": total,
+        },
+        "rows": rows,
+        "labelled_required_skills": sorted(expected),
+    }
+
