@@ -153,7 +153,12 @@ class ResearcherAgent:
                     name and self._evidence_is_source_text(raw, evidence)
                     and skill_present(evidence, name)
                 ):
-                    discovered_skills.extend(canonicalize_skills([name]))
+                    canonical_names = canonicalize_skills([name])
+                    discovered_skills.extend(canonical_names)
+                    for canonical_name in canonical_names:
+                        profile.skill_evidence.setdefault(canonical_name, [])
+                        if evidence not in profile.skill_evidence[canonical_name]:
+                            profile.skill_evidence[canonical_name].append(evidence)
                     profile.evidence.setdefault("skills", [])
                     if evidence not in profile.evidence["skills"]:
                         profile.evidence["skills"].append(evidence)
