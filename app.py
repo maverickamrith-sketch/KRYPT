@@ -343,16 +343,19 @@ with reports_tab:
         key=f"krypt_email_draft_download_{selected_id}",
     )
     if send_clicked:
-        try:
-            send_candidate_email(
-                recipient=profile.email,
-                subject=email_subject,
-                body=email_body,
-                settings=smtp_settings,
-            )
-            st.success(f"Email sent to {profile.email}.")
-        except Exception as exc:
-            st.error(f"Email could not be sent: {exc}")
+        if not reviewed:
+            st.error("Please review the recipient and message and tick the approval checkbox before sending.")
+        else:
+            try:
+                send_candidate_email(
+                    recipient=email_recipient,
+                    subject=email_subject,
+                    body=email_body,
+                    settings=smtp_settings,
+                )
+                st.success(f"Email sent to {email_recipient}.")
+            except Exception as exc:
+                st.error(f"Email could not be sent: {exc}")
 
 with single_resume_tab:
     st.subheader("Single Resume Accuracy Lab")
