@@ -7,7 +7,7 @@
   {
     "candidate_id": "C002",
     "filename": "c002_rohan_mehta.txt",
-    "raw_text": "Rohan Mehta\nEmail: rohan.mehta@example.com\nPhone: +91 98765 10002\nLocation: Pune, India\nExperience: 3 years\nEducation: B.E. in Information Technology\nSkills: Python, Machine Learning, SQL, NLP, PyTorch, Statistics, Pandas, NumPy, Git, AWS\nProjects / Experience: Developed a text classification pipeline and customer analytics models."
+    "raw_text": "Rohan Mehta\nEmail: rohan.mehta@example.com\nPhone: +91 98765 10002\nLocation: Pune, India\nExperience: 3 years\nEducation: B.E. in Information Technology\nSkills: python3, ML, SQL, natural language processing, PyTorch, statistical analysis, Pandas, NumPy, GitHub, Amazon Web Services, sklearn\nProjects / Experience: Developed a text classification pipeline and customer analytics models."
   },
   {
     "candidate_id": "C003",
