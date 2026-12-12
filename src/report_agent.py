@@ -1,5 +1,5 @@
 """Generate candidate reports with a source-linked Evidence Passport."""
-from ..skills import skill_present
+from ..skills import canonicalize_skills, skill_present
 
 
 class ReportAgent:
@@ -29,7 +29,7 @@ class ReportAgent:
         )
 
         matched_lookup = {
-            skill.casefold(): "Verified match"
+            canonicalize_skills([skill])[0].casefold(): "Verified match"
             for skill in (match["matched_required"] + match["matched_preferred"])
         }
         requirements = []
@@ -39,14 +39,16 @@ class ReportAgent:
         ]:
             for skill in skills:
                 snippets = self._evidence_for(profile, skill)
+                canonical_skill = canonicalize_skills([skill])[0].casefold()
+                is_match = canonical_skill in matched_lookup
                 requirements.append({
                     "skill": skill,
                     "category": category,
-                    "status": "Verified match" if skill.casefold() in matched_lookup and snippets else (
+                    "status": "Verified match" if is_match and snippets else (
                         "Evidence found — review match" if snippets else "Not evidenced in resume"
                     ),
                     "evidence": snippets,
-                    "verified": bool(snippets and skill.casefold() in matched_lookup),
+                    "verified": bool(snippets and is_match),
                 })
 
         extracted_skill_evidence = [
