@@ -267,3 +267,95 @@ def test_analyst_uses_gemini_only_with_exact_resume_quotes():
         "Retail sales operations, territory management and marketing reporting; no ML engineering experience listed."
     ]
     assert insight["relevance_label"].startswith("Potentially unrelated")
+
+
+def test_evidence_passport_contains_only_exact_resume_quotes():
+    from src.orchestrator import ResumeScreeningOrchestrator
+
+    resumes, job = load_demo()
+    orchestrator = ResumeScreeningOrchestrator()
+    results = orchestrator.run(resumes, job)
+    by_id = {item["candidate_id"]: item for item in results}
+
+    asha = by_id["C001"]["report"]["evidence_passport"]
+    python_entry = next(row for row in asha if row["skill"] == "Python")
+    assert python_entry["status"] == "Verified match"
+    assert python_entry["verified"] is True
+    assert python_entry["evidence"]
+    assert all(quote in by_id["C001"]["profile"].raw_text for quote in python_entry["evidence"])
+
+    kiran = by_id["C015"]["report"]["evidence_passport"]
+    ml_entry = next(row for row in kiran if row["skill"] == "Machine Learning")
+    assert ml_entry["status"] == "Not evidenced in resume"
+    assert ml_entry["verified"] is False
+    assert orchestrator.last_run["validation"]["checks"]["skill_evidence_passport_supported"] == 15
+
+
+def test_transferable_skill_suggestion_requires_exact_source_and_does_not_change_match():
+    from src.agents.analyst import AnalystAgent
+    from src.extraction_agent import extract_profile
+
+    class FakeGemini:
+        enabled = True
+
+        def generate_json(self, stage, prompt, schema, max_output_tokens=4096):
+            assert stage == "analyst_contextual_fit"
+            return {
+                "candidates": [{
+                    "candidate_id": "C012",
+                    "relevance": "unrelated",
+                    "relevant_experience_snippets": [],
+                    "potentially_unrelated_experience": [
+                        "Retail sales operations, territory management and marketing reporting; no ML engineering experience listed."
+                    ],
+                    "rationale": "The work is primarily sales and marketing operations.",
+                    "transferable_skill_insights": [
+                        {
+                            "target_skill": "Machine Learning",
+                            "related_skill": "Power BI",
+                            "evidence": "Skills: Excel, Power BI, Data Visualization, Communication, Project Management",
+                            "explanation": "Dashboarding and analytical reporting may provide adjacent experience for interpreting model outputs."
+                        },
+                        {
+                            "target_skill": "Machine Learning",
+                            "related_skill": "UnlistedSkill",
+                            "evidence": "This quote is invented.",
+                            "explanation": "Unsupported suggestion."
+                        }
+                    ]
+                }]
+            }
+
+    resumes, job = load_demo()
+    raw = next(item["raw_text"] for item in resumes if item["candidate_id"] == "C012")
+    profile = extract_profile(raw, "c012.txt", "C012")
+    result = AnalystAgent(FakeGemini()).run([profile], job)["C012"]
+    suggestions = result["experience_analysis"]["transferable_skill_insights"]
+
+    assert len(suggestions) == 1
+    assert suggestions[0]["target_skill"] == "Machine Learning"
+    assert suggestions[0]["related_skill"] == "Power BI"
+    assert suggestions[0]["evidence"] in raw
+    assert suggestions[0]["affects_ranking"] is False
+    assert "Machine Learning" in result["match"]["missing_required"]
+
+
+def test_what_if_comparison_reports_rank_movement_and_score_delta():
+    from src.what_if import compare_rankings
+
+    current = [
+        {"candidate_id": "A", "rank": 1, "score": 90},
+        {"candidate_id": "B", "rank": 2, "score": 80},
+        {"candidate_id": "C", "rank": 3, "score": 50},
+    ]
+    scenario = [
+        {"candidate_id": "C", "rank": 1, "score": 95},
+        {"candidate_id": "B", "rank": 2, "score": 82},
+        {"candidate_id": "A", "rank": 3, "score": 40},
+    ]
+    comparison = {row["candidate_id"]: row for row in compare_rankings(current, scenario)}
+
+    assert comparison["C"]["movement_label"] == "Moved up 2"
+    assert comparison["A"]["movement_label"] == "Moved down 2"
+    assert comparison["B"]["movement_label"] == "No rank change"
+    assert comparison["A"]["score_delta"] == -50
