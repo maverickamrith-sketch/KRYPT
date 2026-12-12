@@ -1,0 +1,13 @@
+{
+  "title": "Entry-Level AI / Machine Learning Engineer",
+  "required_skills": ["Python", "Machine Learning", "SQL", "Statistics", "Scikit-learn"],
+  "preferred_skills": ["TensorFlow", "Pandas", "NumPy", "Git", "Docker", "NLP"],
+  "min_experience": 1,
+  "education_keywords": ["b.tech", "b.e.", "bachelor", "b.sc", "bsc", "m.tech", "m.sc", "msc", "computer science", "information technology", "artificial intelligence", "data science"],
+  "responsibilities": [
+    "Prepare and validate datasets",
+    "Train and evaluate ML models",
+    "Collaborate with engineering teams",
+    "Document experiments and model results"
+  ]
+}
