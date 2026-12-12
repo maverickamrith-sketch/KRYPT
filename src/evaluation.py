@@ -20,6 +20,10 @@ def _precision_recall(tp: int, fp: int, fn: int) -> tuple[float, float]:
     return precision, recall
 
 
+def _f1(precision: float, recall: float) -> float:
+    return 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+
+
 def evaluate_results(results: list[dict], ground_truth: dict) -> dict:
     job_precisions = [item["match"]["precision"] for item in results]
     job_recalls = [item["match"]["recall"] for item in results]
@@ -38,6 +42,31 @@ def evaluate_results(results: list[dict], ground_truth: dict) -> dict:
         skill_fp += len(actual - expected)
         skill_fn += len(expected - actual)
     extraction_precision, extraction_recall = _precision_recall(skill_tp, skill_fp, skill_fn)
+
+    # Pairwise required-skill classification against synthetic, human-authored labels.
+    match_spec = ground_truth.get("match_benchmark", {})
+    benchmark_required = list(match_spec.get("required_skills", []))
+    match_tp = match_fp = match_fn = match_tn = 0
+    for item in results:
+        cid = item["candidate_id"]
+        if cid not in expected_skills:
+            continue
+        expected_matches = set(expected_skills[cid]) & set(benchmark_required)
+        actual_matches = set(item.get("match", {}).get("matched_required", []))
+        for skill in benchmark_required:
+            expected_positive = skill in expected_matches
+            actual_positive = skill in actual_matches
+            if expected_positive and actual_positive:
+                match_tp += 1
+            elif not expected_positive and actual_positive:
+                match_fp += 1
+            elif expected_positive and not actual_positive:
+                match_fn += 1
+            else:
+                match_tn += 1
+    match_precision, match_recall = _precision_recall(match_tp, match_fp, match_fn)
+    match_total = match_tp + match_fp + match_fn + match_tn
+    match_accuracy = (match_tp + match_tn) / match_total if match_total else None
 
     relevance = ground_truth.get("relevance_by_id", {})
     ranked_ids = [item["candidate_id"] for item in results]
@@ -76,9 +105,21 @@ def evaluate_results(results: list[dict], ground_truth: dict) -> dict:
         "mean_skill_recall": round(avg_job_recall, 4),
         "extraction_skill_precision": round(extraction_precision, 4),
         "extraction_skill_recall": round(extraction_recall, 4),
+        "match_accuracy": round(match_accuracy, 4) if match_accuracy is not None else None,
+        "match_precision": round(match_precision, 4),
+        "match_recall": round(match_recall, 4),
+        "match_f1": round(_f1(match_precision, match_recall), 4),
+        "match_confusion": {
+            "true_positive": match_tp,
+            "false_positive": match_fp,
+            "false_negative": match_fn,
+            "true_negative": match_tn,
+            "total_pairs": match_total,
+        },
         "ranking_ndcg": ranking_ndcg,
         "missing_field_precision": round(missing_precision, 4),
         "missing_field_recall": round(missing_recall, 4),
         "report_consistency": round(report_consistency, 4),
         "reference_label": ground_truth.get("label", "Reference dataset"),
+        "match_benchmark_label": match_spec.get("warning", "No match benchmark disclaimer supplied."),
     }
