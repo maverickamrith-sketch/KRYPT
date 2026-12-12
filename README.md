@@ -25,9 +25,9 @@ USER INPUT / PROBLEM STATEMENT
       FINAL VERIFIED RESULT
 ```
 
-- **Researcher Agent:** uses Google Gemini for contextual candidate/skill extraction, then accepts only claims supported by verbatim resume evidence; deterministic extraction remains the fallback.
-- **Analyst Agent:** uses Google Gemini to assess experience relevance in job context; quoted evidence is checked against the source. Skill precision/recall is still computed deterministically.
-- **Executor Agent:** ranks candidates with an explainable rubric and generates an evaluation report for every candidate.
+- **Researcher Agent:** uses Google Gemini for contextual candidate/skill extraction, then accepts only claims supported by verbatim resume evidence; builds a per-skill Evidence Passport and keeps deterministic extraction as fallback.
+- **Analyst Agent:** uses Google Gemini to assess experience relevance and proposes transferable adjacent skills. Every quote is source-checked, and transferable suggestions are explicitly not verified matches. Skill precision/recall remains deterministic.
+- **Executor Agent:** ranks candidates with an explainable rubric, generates an Evidence Passport in every report and powers the What-If ranking comparison.
 - **Validator Agent:** checks source support, skill matching, missing-information flags, ranks, scores and reports.
 - **Shared Memory / Task Board:** stores statuses, agent outputs, evidence and execution history.
 - **Orchestrator Review:** combines outputs, repairs report inconsistencies where possible, and preserves unresolved warnings.
@@ -39,7 +39,10 @@ Researcher and Analyst process independent resumes/candidates concurrently.
 
 - Extracts structured information from text-based PDF, DOCX and TXT resumes.
 - Detects aliases and custom job skills.
-- Handles missing information and irrelevant/less-relevant experience.
+- Handles missing information and potentially unrelated experience.
+- Generates an Evidence Passport linking every extracted/job skill to exact resume quotes, independently checked by the Validator.
+- Provides a What-If Recruitment Simulator showing rank movement and score changes when the role requirements change.
+- Uses Gemini to suggest potentially transferable adjacent skills, while keeping them separate from verified matches and excluding them from ranking scores.
 - Ranks candidates and generates per-candidate reports.
 - Re-ranks when the job requirements change.
 - Shows agent statuses, evidence and execution history.
