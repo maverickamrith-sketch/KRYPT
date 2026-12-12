@@ -77,3 +77,18 @@ The 15 fictional sample resumes intentionally include missing information and ex
 ## Gemini setup and privacy
 
 Set `GEMINI_API_KEY` and optionally `GEMINI_MODEL` in a local `.env` file. `.env` is ignored by Git; never commit API keys. The default model is `gemini-3.8-flash`. Each pipeline run makes one Gemini request for Researcher extraction and one for Analyst contextual experience analysis. Gemini is not called for ranking or validation. When Gemini is enabled, resume text is sent to Google's API; use fictional resumes for the demo unless real-resume processing is authorized and the applicable data terms have been reviewed.
+
+## Differentiating capabilities
+
+### 1. Evidence Passport
+
+The Researcher stores per-skill source quotes in `ResumeProfile.skill_evidence`. The Report Agent turns job requirements into a passport with one of three statuses: verified match (exact source evidence plus deterministic match), evidence found — review match, or not evidenced in resume. Extracted skills also receive source snippets. The Validator rechecks every quote against the original resume and rejects unsupported verified claims. A missing mention is labelled “not evidenced”, not proof that a person lacks the skill.
+
+### 2. What-If Recruitment Simulator
+
+The dashboard lets a reviewer define an alternative role and reruns the same orchestrated workflow over the same resume batch. `src/what_if.py` compares candidate ranks and scores, shows movement up/down and highlights the change in the top-ranked candidate. The score delta is computed only from the explicit deterministic rubric.
+
+### 3. Transferable Skill Intelligence
+
+Gemini may identify adjacent skills for a job requirement that is not directly evidenced. Each suggestion must name a skill already extracted from the candidate, include an exact quote from the resume, point to a job requirement, and state why the experience may transfer. The Validator rechecks the quote and separation conditions. Transferable suggestions are displayed as hypotheses for human review; they do not count as exact matches and never change ranking scores.
+
