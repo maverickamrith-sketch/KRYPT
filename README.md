@@ -90,7 +90,7 @@ Unconfigured criteria are neutral, not penalties. A missing configured field is 
 - Skill matching uses an editable alias dictionary and phrase-level negation checks; ambiguous context needs review.
 - Use only resumes you are authorised to process. Do not commit real candidate data, API keys or `.env` files to this public repository.
 
-See [docs/architecture.md](docs/architecture.md) and [docs/demo_script.md](docs/demo_script.md).
+See [docs/architecture.md](docs/architecture.md), [docs/demo_script.md](docs/demo_script.md) and the [resume testing and matching-accuracy guide](docs/testing_guide.md).
 
 ## Enable Google Gemini
 
