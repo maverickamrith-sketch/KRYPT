@@ -116,3 +116,21 @@ def test_streamlit_app_source_parses():
 
     source = Path(__file__).parents[1] / "app.py"
     ast.parse(source.read_text(encoding="utf-8"), filename=str(source))
+
+
+
+def test_smtp_settings_are_loaded_from_local_environment(monkeypatch):
+    monkeypatch.setenv("SMTP_HOST", "smtp.example.com")
+    monkeypatch.setenv("SMTP_PORT", "587")
+    monkeypatch.setenv("SMTP_USERNAME", "sender@example.com")
+    monkeypatch.setenv("SMTP_PASSWORD", "not-a-real-password")
+    monkeypatch.setenv("SMTP_FROM_EMAIL", "sender@example.com")
+    monkeypatch.setenv("SMTP_USE_TLS", "true")
+    monkeypatch.setenv("SMTP_USE_SSL", "false")
+
+    settings = SMTPSettings.from_env()
+    assert settings.is_configured is True
+    assert settings.host == "smtp.example.com"
+    assert settings.port == 587
+    assert settings.use_tls is True
+    assert settings.use_ssl is False
