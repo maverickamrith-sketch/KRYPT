@@ -1,5 +1,5 @@
 """Generate candidate reports with a source-linked Evidence Passport."""
-from .skills import canonicalize_skills, skill_present
+from .skills import canonicalize_skills, find_skill_evidence_lines
 
 
 class ReportAgent:
@@ -9,10 +9,7 @@ class ReportAgent:
     def _evidence_for(profile, skill: str) -> list[str]:
         evidence = list(profile.skill_evidence.get(skill, []))
         if not evidence:
-            evidence = [
-                line for line in profile.raw_text.splitlines()
-                if line.strip() and skill_present(line, skill)
-            ][:3]
+            evidence = find_skill_evidence_lines(profile.raw_text, skill)
         return [snippet for snippet in evidence if snippet and snippet in profile.raw_text][:3]
 
     def run(self, ranked_candidate: dict, rank: int, job_title: str) -> dict:
