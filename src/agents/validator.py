@@ -19,6 +19,7 @@ class ValidatorAgent:
             "missing_information_consistent": 0,
             "match_consistent": 0,
             "rank_score_report_consistent": 0,
+            "experience_evidence_supported": 0,
         }
 
         for expected_rank, item in enumerate(ranked, start=1):
@@ -82,6 +83,24 @@ class ValidatorAgent:
                 issues.append({"candidate_id": cid, "agent": self.name,
                                "issue": "Skill matching output differs from source-text verification",
                                "type": "matching"})
+
+
+            # Gemini Analyst evidence must be verbatim from the original resume.
+            experience_analysis = item.get("experience_analysis", {})
+            experience_quotes = (
+                experience_analysis.get("relevant_experience_snippets", [])
+                + experience_analysis.get("potentially_unrelated_experience", [])
+            )
+            unsupported_quotes = [quote for quote in experience_quotes if quote not in raw]
+            if unsupported_quotes:
+                issues.append({
+                    "candidate_id": cid,
+                    "agent": self.name,
+                    "issue": "Analyst returned experience evidence not found verbatim in the resume",
+                    "type": "analyst_evidence",
+                })
+            else:
+                checks["experience_evidence_supported"] += 1
 
             consistent = (
                 0 <= item["score"] <= 100
