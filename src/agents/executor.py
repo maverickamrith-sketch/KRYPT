@@ -22,8 +22,8 @@ class ExecutorAgent:
         matches = {candidate_id: item["match"] for candidate_id, item in analysis.items()}
         ranked = self.ranker.run(profiles, matches, job)
         for index, item in enumerate(ranked, start=1):
-            candidate_analysis = analysis[item["candidate_id"]]
-            item["experience_analysis"] = candidate_analysis["experience_analysis"]
+            item["rank"] = index
+            item["experience_analysis"] = analysis[item["candidate_id"]]["experience_analysis"]
             item["report"] = self.reporter.run(item, index, job.title)
             item["report"]["experience_analysis"] = item["experience_analysis"]
         return ranked
@@ -31,6 +31,7 @@ class ExecutorAgent:
     def refresh_reports(self, ranked: list[dict], job: JobDescription) -> list[dict]:
         """Rebuild reports from current ranked outputs during orchestrator review."""
         for index, item in enumerate(ranked, start=1):
+            item["rank"] = index
             item["report"] = self.reporter.run(item, index, job.title)
             item["report"]["experience_analysis"] = item.get("experience_analysis", {})
         return ranked
