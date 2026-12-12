@@ -1,0 +1,154 @@
+{
+  "label": "Synthetic 15-resume test coverage matrix",
+  "disclaimer": "All people and contact details are fictional. Conditions are deliberately designed for software testing, not as hiring recommendations.",
+  "candidate_cases": [
+    {
+      "candidate_id": "C001",
+      "focus": [
+        "strong_direct_match",
+        "required_and_preferred_skills",
+        "complete_profile",
+        "model_deployment_project"
+      ]
+    },
+    {
+      "candidate_id": "C002",
+      "focus": [
+        "skill_aliases",
+        "python3_alias",
+        "ml_alias",
+        "sklearn_alias",
+        "natural_language_processing_alias",
+        "statistical_analysis_alias",
+        "github_alias",
+        "aws_alias",
+        "strong_direct_match"
+      ]
+    },
+    {
+      "candidate_id": "C003",
+      "focus": [
+        "strong_required_match",
+        "feature_engineering",
+        "forecasting_project",
+        "partial_preferred_skills"
+      ]
+    },
+    {
+      "candidate_id": "C004",
+      "focus": [
+        "missing_email",
+        "missing_phone",
+        "valid_core_skill_match",
+        "non_computer_science_degree"
+      ]
+    },
+    {
+      "candidate_id": "C005",
+      "focus": [
+        "junior_candidate",
+        "minimum_experience_boundary",
+        "internship_evidence",
+        "partial_required_skills"
+      ]
+    },
+    {
+      "candidate_id": "C006",
+      "focus": [
+        "data_engineering_adjacent_profile",
+        "limited_ml_experience_negation",
+        "cloud_and_bi_skills",
+        "experience_above_minimum"
+      ]
+    },
+    {
+      "candidate_id": "C007",
+      "focus": [
+        "internship_candidate",
+        "below_minimum_experience",
+        "core_ml_skill_match"
+      ]
+    },
+    {
+      "candidate_id": "C008",
+      "focus": [
+        "image_classification_project",
+        "tensorflow",
+        "docker",
+        "partial_required_skills"
+      ]
+    },
+    {
+      "candidate_id": "C009",
+      "focus": [
+        "missing_experience",
+        "postgraduate_education",
+        "academic_projects",
+        "nlp"
+      ]
+    },
+    {
+      "candidate_id": "C010",
+      "focus": [
+        "different_career_domain",
+        "java_cpp_direct_match",
+        "explicit_no_ml_evidence",
+        "role_change_re_ranking"
+      ]
+    },
+    {
+      "candidate_id": "C011",
+      "focus": [
+        "deep_learning",
+        "nlp",
+        "tensorflow",
+        "relevant_project_experience"
+      ]
+    },
+    {
+      "candidate_id": "C012",
+      "focus": [
+        "unrelated_sales_experience",
+        "explicit_no_ml_evidence",
+        "business_intelligence_skills",
+        "role_change_re_ranking"
+      ]
+    },
+    {
+      "candidate_id": "C013",
+      "focus": [
+        "missing_education",
+        "direct_ml_skill_evidence",
+        "sql_analytics_projects"
+      ]
+    },
+    {
+      "candidate_id": "C014",
+      "focus": [
+        "postgraduate_education",
+        "nlp",
+        "pytorch",
+        "aws_docker",
+        "cloud_deployment_project"
+      ]
+    },
+    {
+      "candidate_id": "C015",
+      "focus": [
+        "limited_technical_evidence",
+        "missing_education",
+        "non_ml_profile",
+        "negative_ml_mention"
+      ]
+    }
+  ],
+  "additional_unit_test_conditions": [
+    "Unknown custom job skills must match only when the complete phrase appears in the resume text.",
+    "Negated skill mentions must not be credited as positive skills.",
+    "Short aliases must respect word boundaries (for example, ML must not be inferred from HTML).",
+    "Missing optional experience or education must be visible and handled neutrally when that criterion is not configured.",
+    "Required and preferred skills must be measured separately.",
+    "A what-if job change must recalculate the ranking using the new role requirements.",
+    "Evidence quotes must be exact source text; unsupported LLM claims must be rejected by validation."
+  ]
+}
