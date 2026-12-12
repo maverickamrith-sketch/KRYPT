@@ -1,0 +1,77 @@
+[
+  {
+    "candidate_id": "C001",
+    "filename": "c001_asha_nair.txt",
+    "raw_text": "Asha Nair\nEmail: asha.nair@example.com\nPhone: +91 98765 10001\nLocation: Bengaluru, India\nExperience: 2 years\nEducation: B.Tech in Computer Science\nSkills: Python, Machine Learning, SQL, Statistics, Scikit-learn, TensorFlow, Pandas, NumPy, Git, Docker\nProjects / Experience: Built a churn prediction model and deployed a model API for a college capstone."
+  },
+  {
+    "candidate_id": "C002",
+    "filename": "c002_rohan_mehta.txt",
+    "raw_text": "Rohan Mehta\nEmail: rohan.mehta@example.com\nPhone: +91 98765 10002\nLocation: Pune, India\nExperience: 3 years\nEducation: B.E. in Information Technology\nSkills: Python, Machine Learning, SQL, NLP, PyTorch, Statistics, Pandas, NumPy, Git, AWS\nProjects / Experience: Developed a text classification pipeline and customer analytics models."
+  },
+  {
+    "candidate_id": "C003",
+    "filename": "c003_priya_sharma.txt",
+    "raw_text": "Priya Sharma\nEmail: priya.sharma@example.com\nPhone: +91 98765 10003\nLocation: Hyderabad, India\nExperience: 1.5 years\nEducation: B.Tech in Artificial Intelligence\nSkills: Python, Machine Learning, SQL, Statistics, Scikit-learn, TensorFlow, Data Preprocessing, Pandas\nProjects / Experience: Created a demand forecasting model and performed feature engineering."
+  },
+  {
+    "candidate_id": "C004",
+    "filename": "c004_dev_patel.txt",
+    "raw_text": "Dev Patel\nLocation: Ahmedabad, India\nExperience: 2.5 years\nEducation: B.Sc. in Data Science\nSkills: Python, Machine Learning, SQL, Statistics, Scikit-learn, Pandas, NumPy, Git\nProjects / Experience: Built regression models and automated data-quality checks for a small analytics team."
+  },
+  {
+    "candidate_id": "C005",
+    "filename": "c005_meera_iyer.txt",
+    "raw_text": "Meera Iyer\nEmail: meera.iyer@example.com\nPhone: +91 98765 10005\nLocation: Chennai, India\nExperience: 1 year\nEducation: B.Sc. in Computer Science\nSkills: Python, SQL, Statistics, Scikit-learn, Pandas, NumPy\nProjects / Experience: Completed an internship focused on data cleaning and predictive analytics."
+  },
+  {
+    "candidate_id": "C006",
+    "filename": "c006_arjun_rao.txt",
+    "raw_text": "Arjun Rao\nEmail: arjun.rao@example.com\nPhone: +91 98765 10006\nLocation: Bengaluru, India\nExperience: 4 years\nEducation: B.Tech in Information Technology\nSkills: Python, SQL, AWS, Docker, Git, Power BI, Data Visualization\nProjects / Experience: Built ETL workflows and dashboards; limited hands-on machine-learning project work."
+  },
+  {
+    "candidate_id": "C007",
+    "filename": "c007_sana_khan.txt",
+    "raw_text": "Sana Khan\nEmail: sana.khan@example.com\nPhone: +91 98765 10007\nLocation: Mumbai, India\nExperience: 0.8 years\nEducation: B.Tech in Computer Science\nSkills: Python, Machine Learning, SQL, Statistics, Scikit-learn, Git\nProjects / Experience: Completed an ML internship and a classification project using structured data."
+  },
+  {
+    "candidate_id": "C008",
+    "filename": "c008_vivek_das.txt",
+    "raw_text": "Vivek Das\nEmail: vivek.das@example.com\nPhone: +91 98765 10008\nLocation: Kolkata, India\nExperience: 2 years\nEducation: B.E. in Computer Science\nSkills: Python, Machine Learning, SQL, TensorFlow, Docker, Git, Data Preprocessing, NumPy\nProjects / Experience: Trained image classification models and packaged inference services."
+  },
+  {
+    "candidate_id": "C009",
+    "filename": "c009_kavya_reddy.txt",
+    "raw_text": "Kavya Reddy\nEmail: kavya.reddy@example.com\nPhone: +91 98765 10009\nLocation: Hyderabad, India\nEducation: M.Sc. in Data Science\nSkills: Python, Machine Learning, SQL, Statistics, Scikit-learn, NLP, Pandas, NumPy\nProjects / Experience: Academic projects in sentiment analysis and model evaluation; employment duration not stated."
+  },
+  {
+    "candidate_id": "C010",
+    "filename": "c010_neil_thomas.txt",
+    "raw_text": "Neil Thomas\nEmail: neil.thomas@example.com\nPhone: +91 98765 10010\nLocation: Kochi, India\nExperience: 5 years\nEducation: B.Tech in Mechanical Engineering\nSkills: Java, C++, SQL, Git, Project Management, Communication\nProjects / Experience: Software maintenance and enterprise application support; no ML project evidence listed."
+  },
+  {
+    "candidate_id": "C011",
+    "filename": "c011_isha_kulkarni.txt",
+    "raw_text": "Isha Kulkarni\nEmail: isha.k@example.com\nPhone: +91 98765 10011\nLocation: Pune, India\nExperience: 1 year\nEducation: B.Tech in Artificial Intelligence and Data Science\nSkills: Python, Machine Learning, SQL, Statistics, Scikit-learn, TensorFlow, Deep Learning, NLP, Pandas\nProjects / Experience: Built an NLP sentiment model and evaluated neural network experiments."
+  },
+  {
+    "candidate_id": "C012",
+    "filename": "c012_rahul_menon.txt",
+    "raw_text": "Rahul Menon\nEmail: rahul.menon@example.com\nPhone: +91 98765 10012\nLocation: Bengaluru, India\nExperience: 8 years\nEducation: MBA in Marketing\nSkills: Excel, Power BI, Data Visualization, Communication, Project Management\nProjects / Experience: Retail sales operations, territory management and marketing reporting; no ML engineering experience listed."
+  },
+  {
+    "candidate_id": "C013",
+    "filename": "c013_tara_bose.txt",
+    "raw_text": "Tara Bose\nEmail: tara.bose@example.com\nPhone: +91 98765 10013\nLocation: Delhi, India\nExperience: 2 years\nSkills: Python, Machine Learning, SQL, Statistics, Scikit-learn, Pandas, Git\nProjects / Experience: Developed predictive models and SQL analytics projects; education details omitted from submitted resume."
+  },
+  {
+    "candidate_id": "C014",
+    "filename": "c014_omar_sheikh.txt",
+    "raw_text": "Omar Sheikh\nEmail: omar.sheikh@example.com\nPhone: +91 98765 10014\nLocation: Noida, India\nExperience: 3 years\nEducation: M.Tech in Computer Science\nSkills: Python, Machine Learning, SQL, Statistics, PyTorch, NLP, Pandas, AWS, Docker, Git\nProjects / Experience: Delivered an NLP document classifier and cloud-hosted model monitoring workflow."
+  },
+  {
+    "candidate_id": "C015",
+    "filename": "c015_kiran_jain.txt",
+    "raw_text": "Kiran Jain\nEmail: kiran.jain@example.com\nPhone: +91 98765 10015\nLocation: Jaipur, India\nExperience: 2 years\nSkills: Excel, Communication, Project Management\nProjects / Experience: Customer support operations and sales coordination; technical education and ML skills not listed."
+  }
+]
