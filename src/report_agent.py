@@ -1,5 +1,5 @@
 """Generate candidate reports with a source-linked Evidence Passport."""
-from ..skills import canonicalize_skills, skill_present
+from .skills import canonicalize_skills, skill_present
 
 
 class ReportAgent:
