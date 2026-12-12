@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 
 from ..models import JobDescription, ResumeProfile
-from ..skills import canonicalize_skills, extract_skills, skill_present
+from ..skills import canonicalize_skills, extract_skills, skill_evidence_supported, skill_present
 
 
 class ValidatorAgent:
@@ -46,7 +46,7 @@ class ValidatorAgent:
                 if not snippets:
                     invalid_skill_evidence.append(skill)
                 for snippet in snippets:
-                    if snippet not in raw or not skill_present(snippet, skill):
+                    if snippet not in raw or not skill_evidence_supported(snippet, skill):
                         invalid_skill_evidence.append(skill)
             if invalid_skill_evidence:
                 issues.append({
@@ -136,7 +136,7 @@ class ValidatorAgent:
                 if entry.get("verified") and (
                     not entry.get("evidence")
                     or entry.get("status") != "Verified match"
-                    or any(not skill_present(quote, entry.get("skill", "")) for quote in entry.get("evidence", []))
+                    or any(not skill_evidence_supported(quote, entry.get("skill", "")) for quote in entry.get("evidence", []))
                 ):
                     passport_invalid = True
             if passport_invalid:
@@ -169,7 +169,7 @@ class ValidatorAgent:
                     or related not in {skill.casefold() for skill in profile.skills}
                     or not quote
                     or quote not in raw
-                    or not skill_present(quote, suggestion.get("related_skill", ""))
+                    or not skill_evidence_supported(quote, suggestion.get("related_skill", ""))
                     or suggestion.get("affects_ranking") is not False
                 ):
                     transferable_errors.append(suggestion)
