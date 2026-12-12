@@ -25,8 +25,8 @@ USER INPUT / PROBLEM STATEMENT
       FINAL VERIFIED RESULT
 ```
 
-- **Researcher Agent:** extracts candidate details, skills, missing fields and source evidence from resumes.
-- **Analyst Agent:** matches skills to the job, finds gaps and flags potentially unrelated experience for human review.
+- **Researcher Agent:** uses Google Gemini for contextual candidate/skill extraction, then accepts only claims supported by verbatim resume evidence; deterministic extraction remains the fallback.
+- **Analyst Agent:** uses Google Gemini to assess experience relevance in job context; quoted evidence is checked against the source. Skill precision/recall is still computed deterministically.
 - **Executor Agent:** ranks candidates with an explainable rubric and generates an evaluation report for every candidate.
 - **Validator Agent:** checks source support, skill matching, missing-information flags, ranks, scores and reports.
 - **Shared Memory / Task Board:** stores statuses, agent outputs, evidence and execution history.
@@ -53,6 +53,7 @@ python -m venv .venv
 # Windows PowerShell: .venv\\Scripts\\Activate.ps1
 # macOS/Linux: source .venv/bin/activate
 python -m pip install -r requirements.txt
+Copy-Item .env.example .env  # Windows PowerShell; then edit .env and add your Gemini key
 python -m streamlit run app.py
 ```
 
@@ -87,3 +88,15 @@ Unconfigured criteria are neutral, not penalties. A missing configured field is 
 - Use only resumes you are authorised to process. Do not commit real candidate data, API keys or `.env` files to this public repository.
 
 See [docs/architecture.md](docs/architecture.md) and [docs/demo_script.md](docs/demo_script.md).
+
+## Enable Google Gemini
+
+1. Create a Gemini API key in [Google AI Studio](https://aistudio.google.com/app/apikey).
+2. Copy `.env.example` to `.env` in the project root.
+3. Open `.env` and set `GEMINI_API_KEY=your_actual_key`.
+4. Keep `.env` local. It is ignored by Git and must never be committed or pasted into chat.
+5. Restart Streamlit. The sidebar shows whether Gemini is connected.
+
+The default model is `gemini-3.8-flash`; change `GEMINI_MODEL` in `.env` to use another model enabled for your key. The Researcher and Analyst each make one schema-constrained Gemini request per screening run. If the key is absent or an API call fails, those stages fall back to deterministic Python logic. The Executor's ranking formula and the Validator's source checks remain deterministic.
+
+**Privacy:** When Gemini is enabled, resume text is sent to Google's Gemini API for processing. Use the fictional demo resumes for the event unless you have permission to process real resumes and have reviewed the provider's current data terms and account tier.
