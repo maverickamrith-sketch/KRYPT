@@ -4,6 +4,7 @@ from __future__ import annotations
 from .agents import AnalystAgent, ExecutorAgent, ResearcherAgent, ValidatorAgent
 from .models import JobDescription
 from .task_board import SharedTaskBoard
+from .gemini_client import GeminiService
 
 
 class ResumeScreeningOrchestrator:
@@ -11,9 +12,10 @@ class ResumeScreeningOrchestrator:
 
     name = "Orchestrator Agent"
 
-    def __init__(self) -> None:
-        self.researcher = ResearcherAgent()
-        self.analyst = AnalystAgent()
+    def __init__(self, gemini_service: GeminiService | None = None) -> None:
+        self.gemini_service = gemini_service or GeminiService()
+        self.researcher = ResearcherAgent(self.gemini_service)
+        self.analyst = AnalystAgent(self.gemini_service)
         self.executor = ExecutorAgent()
         self.validator = ValidatorAgent()
         self.task_board = SharedTaskBoard()
@@ -25,7 +27,8 @@ class ResumeScreeningOrchestrator:
         board.start(self.name, "Understood the job description and delegated the resume batch across specialist agents.")
 
         try:
-            board.start("Researcher Agent", f"Researching {len(resume_docs)} resume(s) in parallel and capturing source evidence.")
+            gemini_mode = "Gemini enabled" if self.gemini_service.enabled else "deterministic fallback (Gemini API key not configured)"
+            board.start("Researcher Agent", f"Researching {len(resume_docs)} resume(s); {gemini_mode}.")
             profiles = self.researcher.run(resume_docs, board)
             board.complete("Researcher Agent", "Structured candidate profiles and source evidence collected.", len(profiles))
 
@@ -79,12 +82,18 @@ class ResumeScreeningOrchestrator:
                 "task_board": board.snapshot(),
                 "job_title": job.title,
                 "candidate_count": len(ranked),
+                "llm": self.gemini_service.status(),
             }
             return ranked
         except Exception as exc:
             board.fail(self.name, str(exc))
             board.set_final_result("failed", f"Pipeline stopped: {exc}")
-            self.last_run = {"status": "failed", "task_board": board.snapshot(), "error": str(exc)}
+            self.last_run = {
+                "status": "failed",
+                "task_board": board.snapshot(),
+                "error": str(exc),
+                "llm": self.gemini_service.status(),
+            }
             raise
 
 
