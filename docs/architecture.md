@@ -34,7 +34,7 @@ USER INPUT / PROBLEM STATEMENT
 
 | Agent | Generic role in the team diagram | KRYPT responsibility | Main output |
 |---|---|---|---|
-| Researcher Agent | Finds information and gathers evidence | Processes each resume, extracts candidate facts, skills, missing fields, and source snippets. Resumes are researched concurrently. | Structured candidate profiles + source evidence |
+| Researcher Agent | Finds information and gathers evidence | Processes each resume, uses Google Gemini for contextual fact/skill extraction in a structured JSON response, and requires verbatim source evidence before accepting an LLM-extracted value. A deterministic extractor is the fallback. Resumes are prepared concurrently and sent in one batch request. | Structured candidate profiles + source evidence |
 | Analyst Agent | Analyses data and identifies insights | Compares each profile to required/preferred job skills, calculates skill precision/recall, identifies gaps and flags potentially unrelated experience. Candidate analysis is concurrent. | Candidate-to-job analysis + relevance insights |
 | Executor Agent | Uses tools and performs actual tasks | Runs the transparent ranking rubric and creates one evaluation report for every candidate. | Ranked shortlist + candidate reports |
 | Validator Agent | Checks accuracy, errors and completion | Checks extracted fields against resume source text, rechecks skill matches, validates missing-information flags, score/rank order and report consistency. | Validation checks + warnings |
@@ -73,3 +73,7 @@ The 15 fictional sample resumes intentionally include missing information and ex
 - Skill discovery uses an editable alias dictionary and phrase-level negation checks; ambiguous wording needs human review.
 - Potentially unrelated experience is flagged, not silently discarded or used as an automatic rejection.
 - Protected characteristics are not extracted or scored. A human must make every hiring decision.
+
+## Gemini setup and privacy
+
+Set `GEMINI_API_KEY` and optionally `GEMINI_MODEL` in a local `.env` file. `.env` is ignored by Git; never commit API keys. The default model is `gemini-3.8-flash`. Each pipeline run makes one Gemini request for Researcher extraction and one for Analyst contextual experience analysis. Gemini is not called for ranking or validation. When Gemini is enabled, resume text is sent to Google's API; use fictional resumes for the demo unless real-resume processing is authorized and the applicable data terms have been reviewed.
