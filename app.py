@@ -8,6 +8,7 @@ import pandas as pd
 import streamlit as st
 
 from src.evaluation import evaluate_results
+from src.gemini_client import GeminiService
 from src.extraction_agent import extract_text_from_bytes
 from src.models import JobDescription
 from src.orchestrator import ResumeScreeningOrchestrator
@@ -29,6 +30,8 @@ with (DATA / "sample_job_description.json").open(encoding="utf-8") as handle:
 with (DATA / "sample_resumes.json").open(encoding="utf-8") as handle:
     sample_resumes = json.load(handle)
 
+gemini_service = GeminiService()
+
 st.title("🧭 KRYPT")
 st.caption("Multi-Agent AI Resume Screening · Orchestrate → Research → Analyse → Execute → Validate")
 st.write("One job description. A batch of resumes. Four specialist agents coordinated by an Orchestrator, sharing evidence and checking one another before producing the final verified shortlist.")
@@ -48,6 +51,13 @@ with st.sidebar:
         value=float(sample_job["min_experience"]), step=0.5)
     education_text = st.text_input("Accepted education keywords", value=", ".join(sample_job["education_keywords"]))
     st.caption("Changing job requirements triggers a fresh analysis and ranking of the same resume batch.")
+    st.divider()
+    st.subheader("Google Gemini LLM")
+    if gemini_service.enabled:
+        st.success(f"Gemini configured · {gemini_service.model}")
+    else:
+        st.warning("Gemini API key not configured. KRYPT will use deterministic fallback.")
+        st.caption("Copy .env.example to .env and add GEMINI_API_KEY.")
 
 def split_csv(value: str) -> list[str]:
     return [part.strip() for part in value.split(",") if part.strip()]
@@ -81,15 +91,26 @@ if not resume_docs:
 if not job.required_skills:
     st.warning("Add at least one required skill for meaningful required-skill recall scoring.")
 
-orchestrator = ResumeScreeningOrchestrator()
+orchestrator = ResumeScreeningOrchestrator(gemini_service=gemini_service)
 with st.spinner(f"Orchestrator coordinating four agents across {len(resume_docs)} resume(s)…"):
     results = orchestrator.run(resume_docs, job)
 run_info = orchestrator.last_run
+llm_status = run_info.get("llm", gemini_service.status())
 board = run_info.get("task_board", {})
 validation = run_info.get("validation", {})
 mean_score = mean(item["score"] for item in results)
 mean_recall = mean(item["match"]["recall"] for item in results)
 top = results[0]
+
+if llm_status.get("requests_succeeded", 0):
+    st.success(f"Google Gemini is active ({llm_status.get('model')}). {llm_status.get('requests_succeeded')} LLM request(s) succeeded in this run.")
+    st.caption("Resume text is sent to Google Gemini for contextual extraction and experience analysis. Use fictional/demo data unless you have permission and have reviewed Google's data terms.")
+elif llm_status.get("configured"):
+    st.warning("Gemini key detected, but an LLM request failed. Deterministic analysis was used for the affected stage.")
+    if llm_status.get("last_error"):
+        st.caption(llm_status["last_error"])
+else:
+    st.info("Gemini is not configured yet. This run uses deterministic Python extraction and analysis; add your key locally to enable Gemini.")
 
 m1, m2, m3, m4 = st.columns(4)
 m1.metric("Candidates screened", len(results))
@@ -160,6 +181,12 @@ with reports_tab:
     st.markdown("**Experience relevance analysis**")
     exp_analysis = report.get("experience_analysis", {})
     st.write(exp_analysis.get("relevance_label", "Not assessed"))
+    if exp_analysis.get("analysis_method") == "gemini_with_source_verified_quotes":
+        st.caption("Contextual analysis by Google Gemini; every displayed quote is independently checked against the original resume.")
+        if exp_analysis.get("llm_rationale"):
+            st.write(exp_analysis["llm_rationale"])
+    else:
+        st.caption("Deterministic fallback analysis.")
     if exp_analysis.get("relevant_experience_snippets"):
         st.markdown("Relevant experience evidence")
         for snippet in exp_analysis["relevant_experience_snippets"]:
@@ -191,6 +218,7 @@ with evaluation_tab:
     check_cols[0].metric("Source-supported profiles", f"{checks.get('source_supported_fields', 0)}/{len(results)}")
     check_cols[1].metric("Skill evidence checks", f"{checks.get('skill_mentions_supported', 0)}/{len(results)}")
     check_cols[2].metric("Report consistency", f"{checks.get('rank_score_report_consistent', 0)}/{len(results)}")
+    st.metric("Analyst evidence supported by source", f"{checks.get('experience_evidence_supported', 0)}/{len(results)}")
     if validation.get("issues"):
         st.markdown("**Validation warnings**")
         st.dataframe(pd.DataFrame(validation["issues"]), use_container_width=True, hide_index=True)
@@ -240,14 +268,15 @@ with architecture_tab:
         st.markdown("### 🟣 ORCHESTRATOR AGENT")
         st.caption("Team coordinator")
         st.write("Understands the goal, delegates the work, coordinates agents, and tracks progress.")
+        st.caption(f"Gemini model: {llm_status.get('model')} · Successful requests: {llm_status.get('requests_succeeded', 0)} · Failed requests: {llm_status.get('requests_failed', 0)}")
         orch_task = next((task for task in board.get("tasks", []) if task["agent"] == "Orchestrator Agent"), {})
         st.write("Status: " + orch_task.get("status", "unknown"))
 
     st.markdown('<div class="flow-arrow">↓</div>', unsafe_allow_html=True)
     st.caption("Delegates independent resume and candidate analysis tasks in parallel where possible.")
     agents = [
-        ("🧠 Agent 1: Researcher", "Finds information and gathers evidence.", "Extracts resume text, candidate details, skills, missing fields and source snippets.", "Researcher Agent"),
-        ("💡 Agent 2: Analyst", "Analyzes data and identifies insights.", "Matches required/preferred skills, detects gaps and flags potentially unrelated experience.", "Analyst Agent"),
+        ("🧠 Agent 1: Researcher", "Finds information and gathers evidence.", "Uses Gemini to interpret resume content and extract candidate facts/skills with verbatim source evidence; deterministic extraction remains the fallback.", "Researcher Agent"),
+        ("💡 Agent 2: Analyst", "Analyzes data and identifies insights.", "Uses Gemini to assess contextual job relevance and experience; exact supporting quotes are checked against source text. Skill precision/recall stays deterministic.", "Analyst Agent"),
         ("🔧 Agent 3: Executor", "Uses tools and performs actual tasks.", "Calculates the weighted ranking and generates an evaluation report for every candidate.", "Executor Agent"),
         ("🛡️ Agent 4: Validator", "Checks accuracy, errors and completion.", "Verifies extracted facts against source text and checks matching, ranks, scores and reports.", "Validator Agent"),
     ]
@@ -297,7 +326,7 @@ with architecture_tab:
         st.error("## ❌ PIPELINE NOT VERIFIED\n" + final.get("summary", "The run did not complete."))
 
     st.markdown("**Changing requirements**")
-    st.write("Change the role's required or preferred skills in the sidebar. The orchestrator starts a new run, so the same 15 resumes are re-analysed, re-ranked, re-validated and re-reported.")
+    st.write("Change the role's required or preferred skills in the sidebar. The orchestrator starts a new run, so the same 15 resumes are re-analysed, re-ranked, re-validated and re-reported. With a Gemini key configured, the Researcher and Analyst call Gemini again for the updated role.")
     st.markdown("**Responsible use**")
     st.write("KRYPT is decision support. It does not infer protected characteristics, and a human reviewer must make every hiring decision.")
 
