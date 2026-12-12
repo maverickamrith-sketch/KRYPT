@@ -1,32 +1,48 @@
-# KRYPT — 3-minute judging demo
+# KRYPT — judging demo aligned to the team architecture
 
-## 0:00–0:25 — State the problem
+Use the 15 included fictional resumes and the sample AI/ML job description.
 
-“Hiring teams receive many resumes for one role. Manual screening is slow and inconsistent. KRYPT turns the job description and a batch of resumes into structured profiles, an explainable ranking and a report for each candidate.”
+## 0:00–0:20 — User input
 
-## 0:25–1:05 — Show the four-agent workflow
+Show the job description and the 15-resume batch. Explain that requirements can be changed live.
 
-Open the **How it works** tab. Walk through Extraction → Skill Matching → Ranking → Report. Emphasize that each agent has a separate responsibility and a structured contract, and the orchestrator passes results between them.
+## 0:20–0:40 — Orchestrator Agent
 
-## 1:05–1:45 — Show the ranked candidates and evidence
+Open **Agent architecture**. Explain that the Orchestrator understands the task, delegates work, coordinates agents and tracks progress.
 
-Use the 15 fictional sample resumes. Point to the candidate score, required skills, precision/recall and missing-information flags. Open a report and show matched skills, missing requirements and source snippets. Explain that the score is a transparent weighted rubric, not an opaque hiring verdict.
+## 0:40–1:35 — Four specialist agents
 
-## 1:45–2:20 — Prove that requirements can change
+- **Researcher:** extracts candidate details and preserves source evidence.
+- **Analyst:** checks required/preferred skills, missing information and experience relevance.
+- **Executor:** calculates the weighted ranking and creates a report for every candidate.
+- **Validator:** independently checks source support, matching, missing fields, scores, ranks and report consistency.
 
-In the sidebar, replace the required skills with `Java, C++` and remove the preferred skills. The same resume batch is reprocessed and the Java/C++ candidate rises to the top. Restore the original job to return to the default demo.
+Show that the Researcher and Analyst process independent candidates in parallel.
 
-## 2:20–2:50 — Demonstrate edge cases and evaluation
+## 1:35–1:55 — Shared memory / task board
 
-Point out a resume with missing contact details, a candidate with experience not stated, and candidates whose experience is less relevant to the AI/ML role. Open **Evaluation & audit** and explain each metric. Clearly say the reference labels are synthetic demo labels, not organiser ground truth.
+Expand the task board. Show agent statuses, output counts, evidence entries and execution history. Emphasize that this makes the workflow inspectable rather than a single black-box prompt.
 
-## 2:50–3:00 — Close
+## 1:55–2:20 — Orchestrator review and final verified result
 
-“KRYPT makes screening faster to inspect, easier to reproduce and more transparent. It supports hiring teams; it does not replace human judgement.”
+Show the review status and final verification badge. Explain that a report inconsistency can be regenerated; real source or matching warnings stay visible and are not hidden.
+
+## 2:20–2:45 — Candidate result
+
+Open the ranking and a detailed candidate report. Point out matching skills, gaps, source evidence and missing information.
+
+## 2:45–3:10 — Change requirements and re-rank
+
+Change required skills to `Java, C++` and clear preferred skills. The same 15 resumes go through the agents again; the Java/C++ candidate should move to the top.
+
+## 3:10–3:30 — Evaluation
+
+Show precision, recall, NDCG, missing-field detection and report-consistency metrics. Say clearly that the displayed reference labels are synthetic demo labels, not organiser ground truth.
 
 ## Presenter reminders
 
-- Use fictional sample records only in the public demo.
-- Do not claim synthetic metric values are official accuracy.
-- If asked about scanned PDFs, state that OCR is not included in this MVP.
-- Keep the original resume and human reviewer in the final decision loop.
+- Describe the exact four-agent architecture: Researcher, Analyst, Executor, Validator.
+- Do not call the four agents LLM-based autonomous agents; the current specialist logic is deterministic Python.
+- Do not claim the synthetic labels are official evaluation data.
+- Say that scanned PDFs require OCR before upload.
+- Emphasize that KRYPT supports human review and does not make hiring decisions.
