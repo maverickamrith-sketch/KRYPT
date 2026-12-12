@@ -55,3 +55,17 @@ Show precision, recall, NDCG, missing-field detection and report-consistency met
 - Show the source-evidence audit. KRYPT accepts Gemini-extracted values and experience quotes only when supported by the original resume text.
 - If the API key is unavailable or rate-limited, the deterministic fallback keeps the demo functional. Do not describe fallback output as LLM-generated.
 - Use fictional sample resumes; disclose that enabled Gemini calls transmit resume text to Google's API.
+
+## Three novelty demonstrations
+
+### Evidence Passport
+
+Open a candidate report and expand the Evidence Passport. Select a verified skill to show its exact resume quote. Then choose a candidate whose resume does not mention a required skill and show “Not evidenced in resume”. Explain that this is an evidence statement, not a claim that the candidate cannot perform the skill.
+
+### What-If Recruitment Simulator
+
+Open the What-If tab. Keep the default AI/ML role as the baseline and run the Java Systems Engineer scenario with Java and C++ required. Show the same 15 resumes being re-ranked, the previous/new rank columns, score deltas and the top-candidate change.
+
+### Transferable Skill Intelligence
+
+With a valid Gemini key configured, open a candidate whose resume has relevant adjacent skills but does not directly evidence a required skill. Show the related-skill suggestion and its source quote. Emphasize that it is only a possible transfer, is independently checked against the resume, is not marked as a verified skill, and does not increase the score. Without Gemini or when no defensible suggestion exists, the feature correctly shows no suggestion.
