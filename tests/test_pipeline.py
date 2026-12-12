@@ -178,3 +178,92 @@ def test_validator_flags_a_tampered_report():
     audit = ValidatorAgent().validate(results, job)
     assert audit["status"] == "needs_review"
     assert any(issue["type"] == "report_consistency" for issue in audit["issues"])
+
+
+def test_gemini_service_uses_json_schema_and_tracks_success():
+    from types import SimpleNamespace
+    from src.gemini_client import GeminiService
+
+    class FakeModels:
+        def generate_content(self, **kwargs):
+            assert kwargs["model"] == "gemini-3.8-flash"
+            assert kwargs["config"]["response_mime_type"] == "application/json"
+            assert kwargs["config"]["response_json_schema"]["type"] == "OBJECT"
+            return SimpleNamespace(parsed={"ok": True})
+
+    fake_client = SimpleNamespace(models=FakeModels())
+    service = GeminiService(api_key="test-key", client=fake_client)
+    result = service.generate_json("test_stage", "test prompt", {"type": "OBJECT"})
+    assert result == {"ok": True}
+    assert service.status()["requests_succeeded"] == 1
+    assert service.status()["stage_status"]["test_stage"] == "success"
+
+
+def test_researcher_accepts_only_gemini_extraction_with_verbatim_evidence():
+    from src.agents.researcher import ResearcherAgent
+
+    class FakeGemini:
+        enabled = True
+
+        def generate_json(self, stage, prompt, schema, max_output_tokens=4096):
+            assert stage == "researcher_extraction"
+            return {
+                "candidates": [{
+                    "candidate_id": "LLM-1",
+                    "name": "", "name_evidence": "",
+                    "email": "", "email_evidence": "",
+                    "phone": "", "phone_evidence": "",
+                    "location": "", "location_evidence": "",
+                    "years_experience": -1, "experience_evidence": "",
+                    "education": "", "education_evidence": "",
+                    "skills": [
+                        {"name": "Kubernetes", "evidence": "Tools: Kubernetes, Python"},
+                        {"name": "UnicornDB", "evidence": "Tools: Kubernetes, Python"}
+                    ],
+                    "certifications": []
+                }]
+            }
+
+    raw = "Riya Shah\nEmail: riya@example.com\nTools: Kubernetes, Python"
+    profiles = ResearcherAgent(FakeGemini()).run([{
+        "candidate_id": "LLM-1", "filename": "riya.txt", "raw_text": raw
+    }])
+    profile = profiles[0]
+    assert "Kubernetes" in profile.skills
+    assert "UnicornDB" not in profile.skills
+    assert "email" not in profile.missing_fields
+    assert profile.evidence["skills"] == ["Tools: Kubernetes, Python"]
+
+
+def test_analyst_uses_gemini_only_with_exact_resume_quotes():
+    from src.agents.analyst import AnalystAgent
+    from src.extraction_agent import extract_profile
+
+    class FakeGemini:
+        enabled = True
+
+        def generate_json(self, stage, prompt, schema, max_output_tokens=4096):
+            assert stage == "analyst_contextual_fit"
+            return {
+                "candidates": [{
+                    "candidate_id": "C012",
+                    "relevance": "unrelated",
+                    "relevant_experience_snippets": ["This sentence is not in the resume."],
+                    "potentially_unrelated_experience": [
+                        "Retail sales operations, territory management and marketing reporting; no ML engineering experience listed."
+                    ],
+                    "rationale": "The cited experience describes sales and marketing operations."
+                }]
+            }
+
+    resumes, job = load_demo()
+    raw = next(item["raw_text"] for item in resumes if item["candidate_id"] == "C012")
+    profile = extract_profile(raw, "c012.txt", "C012")
+    output = AnalystAgent(FakeGemini()).run([profile], job)
+    insight = output["C012"]["experience_analysis"]
+    assert insight["analysis_method"] == "gemini_with_source_verified_quotes"
+    assert insight["relevant_experience_snippets"] == []
+    assert insight["potentially_unrelated_experience"] == [
+        "Retail sales operations, territory management and marketing reporting; no ML engineering experience listed."
+    ]
+    assert insight["relevance_label"].startswith("Potentially unrelated")
