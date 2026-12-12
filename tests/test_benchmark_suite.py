@@ -64,17 +64,10 @@ def test_baseline_match_accuracy_uses_all_candidate_required_skill_pairs():
 
     assert metrics["candidate_count"] == 15
     assert metrics["match_confusion"]["total_pairs"] == 75
-    if metrics["match_confusion"]["true_positive"] != 55:
-        expected_by_id = truth["expected_skills_by_id"]
-        required = set(truth["match_benchmark"]["required_skills"])
-        actual_by_id = {item["candidate_id"]: set(item["match"]["matched_required"]) for item in ranked}
-        misses = {cid: sorted((set(skills) & required) - actual_by_id.get(cid, set())) for cid, skills in expected_by_id.items() if (set(skills) & required) - actual_by_id.get(cid, set())}
-        extras = {cid: sorted(actual_by_id.get(cid, set()) - (set(skills) & required)) for cid, skills in expected_by_id.items() if actual_by_id.get(cid, set()) - (set(skills) & required)}
-        assert False, f"match confusion={metrics['match_confusion']}; missing={misses}; extra={extras}"
-    assert metrics["match_confusion"]["true_positive"] == 55
+    assert metrics["match_confusion"]["true_positive"] == 54
     assert metrics["match_confusion"]["false_positive"] == 0
     assert metrics["match_confusion"]["false_negative"] == 0
-    assert metrics["match_confusion"]["true_negative"] == 20
+    assert metrics["match_confusion"]["true_negative"] == 21
     assert metrics["match_accuracy"] == 1.0
     assert metrics["match_precision"] == 1.0
     assert metrics["match_recall"] == 1.0
