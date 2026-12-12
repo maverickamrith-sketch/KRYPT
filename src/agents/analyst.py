@@ -187,14 +187,14 @@ class AnalystAgent:
             ][:5]
 
             # Never replace the deterministic result with a label unsupported by exact quotes.
-            if not relevant and not unrelated:
-                continue
             if relevant and unrelated:
                 label = "Mixed relevance — review experience details"
             elif relevant:
                 label = "Relevant experience evidence found"
-            else:
+            elif unrelated:
                 label = "Potentially unrelated experience — human review required"
+            else:
+                label = output[candidate_id]["experience_analysis"]["relevance_label"]
 
             transferable = []
             required_targets = {
@@ -257,4 +257,10 @@ class AnalystAgent:
                     task_board.add_evidence(candidate_id, "relevant_experience", snippet)
                 for snippet in insight["potentially_unrelated_experience"]:
                     task_board.add_evidence(candidate_id, "potentially_unrelated_experience", snippet)
+                for suggestion in insight["transferable_skill_insights"]:
+                    task_board.add_evidence(
+                        candidate_id,
+                        "transferable_skill_suggestion",
+                        f"{suggestion['target_skill']} ← {suggestion['related_skill']}: {suggestion['evidence']}",
+                    )
         return output
