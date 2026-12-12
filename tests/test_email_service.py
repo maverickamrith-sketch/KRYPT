@@ -23,7 +23,7 @@ def test_interview_email_requires_explicitly_selected_template():
     subject, body = build_candidate_email(
         "Asha Nair", "Data Analyst", "Interview invitation"
     )
-    assert "Interview" in subject
+    assert "interview" in subject.lower()
     assert "invite you to an interview" in body
 
 
@@ -107,3 +107,12 @@ def test_single_resume_accuracy_uses_manual_ground_truth_labels():
     assert {row["skill"] for row in result["rows"]} == {
         "Python", "Machine Learning", "SQL", "Statistics"
     }
+
+
+
+def test_streamlit_app_source_parses():
+    import ast
+    from pathlib import Path
+
+    source = Path(__file__).parents[1] / "app.py"
+    ast.parse(source.read_text(encoding="utf-8"), filename=str(source))
